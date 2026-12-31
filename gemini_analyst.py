@@ -7,7 +7,6 @@ CANDIDATE_MODELS = [
     "gemini-3-flash-preview",
 ]
 
-]
 
 
 def load_api_key() -> str:

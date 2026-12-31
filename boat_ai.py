@@ -217,6 +217,68 @@ def fetch_trifecta_odds(date: str, jcd: str, race: int) -> dict:
     return odds
 
 
+def parse_raceresult(date: str, jcd: str, race: int) -> dict:
+    """公式レース結果ページから3連単の確定組番・払戻金を取得する"""
+    url = f"https://boatrace.jp/owpc/pc/race/raceresult?rno={race}&jcd={jcd}&hd={date}"
+    try:
+        soup = fetch_soup(url)
+    except Exception as e:
+        return {"finished": False, "trifecta": [], "error": str(e)}
+
+    combos = []
+    payouts = []
+
+    for tr in soup.find_all("tr"):
+        cells = tr.find_all(["td", "th"])
+        if len(cells) < 3:
+            continue
+        head_txt = re.sub(r"\s+", "", cells[0].get_text(strip=True))
+        if head_txt in ("3連単", "３連単"):
+            combo_td = cells[1]
+            payout_td = cells[2]
+
+            rows = combo_td.select("div.numberSet1_row")
+            for row in rows:
+                nums = [
+                    int(s.get_text(strip=True))
+                    for s in row.select("span.numberSet1_number")
+                    if s.get_text(strip=True).isdigit()
+                ]
+                if len(nums) == 3:
+                    combos.append(tuple(nums))
+
+            if not combos:
+                raw_combo = combo_td.get_text(" ", strip=True)
+                for m in re.finditer(r"([1-6])\s*[-－ー]\s*([1-6])\s*[-－ー]\s*([1-6])", raw_combo):
+                    combos.append((int(m.group(1)), int(m.group(2)), int(m.group(3))))
+
+            for sp in payout_td.select("span.is-payout1"):
+                digits = re.sub(r"[^\d]", "", sp.get_text(strip=True))
+                if digits:
+                    payouts.append(int(digits))
+
+            if not payouts:
+                raw_pay = payout_td.get_text(" ", strip=True)
+                for m in re.finditer(r"[¥￥]?\s*([\d,]+)", raw_pay):
+                    digits = m.group(1).replace(",", "")
+                    if digits and int(digits) >= 100:
+                        payouts.append(int(digits))
+            break
+
+    if not combos or not payouts:
+        return {"finished": False, "trifecta": []}
+
+    trifecta_results = []
+    for idx, comb in enumerate(combos):
+        pay = payouts[idx] if idx < len(payouts) else payouts[-1]
+        trifecta_results.append((comb, pay))
+
+    return {
+        "finished": True,
+        "trifecta": trifecta_results,
+    }
+
+
 def parse_st_exhibit(st_text: str):
     if not st_text or st_text == "-":
         return None, False, False
@@ -390,6 +452,71 @@ def score_boats(data: dict, boaters_picks: list) -> tuple:
 
     results.sort(key=lambda x: x["score"], reverse=True)
     return results, trifecta_probs, notes
+
+
+def evaluate_race(date: str, jcd: str, place: str, race: int, bet_unit: int = 100) -> dict:
+    """1レース分の終了結果とAI買い目を照合して収支を返す"""
+    res_info = parse_raceresult(date, jcd, race)
+    if not res_info.get("finished"):
+        return {"race": race, "finished": False}
+
+    data = parse_racelist(date, jcd, race)
+    data["place"] = place
+
+    try:
+        before = parse_beforeinfo(date, jcd, race)
+        data["weather"] = before["weather"]
+        data["beforeinfo_updated"] = before["updated"]
+        for b in data["boats"]:
+            num = b["boat"]
+            if num in before["exhibit"]:
+                b.update(before["exhibit"][num])
+            if num in before["start_display"]:
+                b.update(before["start_display"][num])
+    except Exception:
+        data["beforeinfo_updated"] = False
+
+    odds_map = fetch_trifecta_odds(date, jcd, race)
+    _, trifecta_probs, _ = score_boats(data, [])
+
+    top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
+    top_bets = [comb for comb, _ in top_prob]
+
+    ev_list = []
+    if odds_map:
+        for comb, prob in trifecta_probs.items():
+            odd = odds_map.get(comb)
+            if odd and prob >= 0.03:
+                ev = prob * odd
+                if ev >= 1.1:
+                    ev_list.append((comb, prob, odd, ev))
+        ev_list.sort(key=lambda x: x[3], reverse=True)
+    ev_bets = [comb for comb, _, _, _ in ev_list[:4]]
+
+    winning_map = dict(res_info["trifecta"])
+
+    top_cost = len(top_bets) * bet_unit
+    top_return = sum(winning_map[c] * bet_unit // 100 for c in top_bets if c in winning_map)
+    top_hit = any(c in winning_map for c in top_bets)
+
+    ev_cost = len(ev_bets) * bet_unit
+    ev_return = sum(winning_map[c] * bet_unit // 100 for c in ev_bets if c in winning_map)
+    ev_hit = any(c in winning_map for c in ev_bets)
+
+    return {
+        "race": race,
+        "finished": True,
+        "title": data.get("title", ""),
+        "trifecta": res_info["trifecta"],
+        "top_bets": top_bets,
+        "top_cost": top_cost,
+        "top_return": top_return,
+        "top_hit": top_hit,
+        "ev_bets": ev_bets,
+        "ev_cost": ev_cost,
+        "ev_return": ev_return,
+        "ev_hit": ev_hit,
+    }
 
 
 def main():

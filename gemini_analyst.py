@@ -2,9 +2,11 @@ import os
 import requests
 
 CANDIDATE_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-2.5-flash-lite",
+    MODELS = [
+    "gemini-flash-latest",
+    "gemini-3-flash-preview",
+]
+
 ]
 
 

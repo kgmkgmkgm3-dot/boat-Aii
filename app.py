@@ -1,6 +1,8 @@
+import concurrent.futures
 import datetime
 import os
 import re
+import threading
 import time
 import requests
 from bs4 import BeautifulSoup
@@ -9,6 +11,7 @@ import boat_ai
 import gemini_analyst
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
+_thread_local = threading.local()
 
 st.set_page_config(
     page_title="BOAT AI",
@@ -433,8 +436,200 @@ def format_bet_list(bets: list, winning_set: set) -> str:
     return " / ".join(parts)
 
 
+# ============================================================
+# 安全寄り高速フェッチャー（Session使い回し＋UTF-8固定＋1回リトライ）
+# ============================================================
+def get_session() -> requests.Session:
+    if not hasattr(_thread_local, "session"):
+        sess = requests.Session()
+        sess.headers.update(boat_ai.HEADERS)
+        _thread_local.session = sess
+    return _thread_local.session
+
+
+def fetch_soup_fast(url: str, retries: int = 1) -> BeautifulSoup:
+    sess = get_session()
+    last_err = None
+    for attempt in range(retries + 1):
+        try:
+            res = sess.get(url, timeout=10)
+            res.raise_for_status()
+            res.encoding = "utf-8"
+            return BeautifulSoup(res.text, "html.parser")
+        except Exception as e:
+            last_err = e
+            if attempt < retries:
+                time.sleep(0.5)
+    raise last_err
+
+
+def parse_racelist_fast(date: str, jcd: str, race: int) -> dict:
+    url = f"https://boatrace.jp/owpc/pc/race/racelist?rno={race}&jcd={jcd}&hd={date}"
+    soup = fetch_soup_fast(url)
+
+    title_tag = soup.select_one("h2.heading2_titleName")
+    race_title = title_tag.get_text(strip=True) if title_tag else "タイトル取得なし"
+
+    tbodies = soup.select("tbody.is-fs12")
+    if len(tbodies) < 6:
+        raise ValueError("出走表データが見つかりません")
+
+    boats = []
+    for idx, tbody in enumerate(tbodies[:6], start=1):
+        tr = tbody.find("tr")
+        tds = tr.find_all("td") if tr else []
+        if len(tds) < 8:
+            continue
+
+        cell_text = tds[2].get_text(" ", strip=True)
+        reg_m = re.search(r"\b(\d{4})\b", cell_text)
+        cls_m = re.search(r"\b(A1|A2|B1|B2)\b", cell_text)
+        reg_no = reg_m.group(1) if reg_m else ""
+        racer_class = cls_m.group(1) if cls_m else "--"
+
+        name_tag = tds[2].select_one("div.is-fs18 a") or tds[2].select_one("div.is-fs18")
+        racer_name = re.sub(r"\s+", " ", name_tag.get_text(strip=True)) if name_tag else ""
+
+        st_lines = boat_ai.clean_lines(tds[3])
+        f_count = st_lines[0] if len(st_lines) > 0 else "-"
+        l_count = st_lines[1] if len(st_lines) > 1 else "-"
+        st_avg = boat_ai.parse_float(st_lines[2]) if len(st_lines) > 2 else None
+
+        nat_lines = boat_ai.clean_lines(tds[4])
+        nat_win = boat_ai.parse_float(nat_lines[0]) if len(nat_lines) > 0 else None
+        nat_2ren = boat_ai.parse_float(nat_lines[1]) if len(nat_lines) > 1 else None
+
+        loc_lines = boat_ai.clean_lines(tds[5])
+        loc_win = boat_ai.parse_float(loc_lines[0]) if len(loc_lines) > 0 else None
+        loc_2ren = boat_ai.parse_float(loc_lines[1]) if len(loc_lines) > 1 else None
+
+        mot_lines = boat_ai.clean_lines(tds[6])
+        motor_no = mot_lines[0] if len(mot_lines) > 0 else "-"
+        motor_2ren = boat_ai.parse_float(mot_lines[1]) if len(mot_lines) > 1 else None
+
+        boats.append({
+            "boat": idx,
+            "reg_no": reg_no,
+            "class": racer_class,
+            "name": racer_name,
+            "F": f_count,
+            "L": l_count,
+            "st_avg": st_avg,
+            "nat_win": nat_win,
+            "nat_2ren": nat_2ren,
+            "loc_win": loc_win,
+            "loc_2ren": loc_2ren,
+            "motor_no": motor_no,
+            "motor_2ren": motor_2ren,
+            "exhibit_time": None,
+            "tilt": None,
+            "parts": "",
+            "st_course": None,
+            "st_exhibit": None,
+        })
+
+    return {
+        "date": date,
+        "jcd": jcd,
+        "race": race,
+        "title": race_title,
+        "weather": {},
+        "boats": boats,
+    }
+
+
+def parse_beforeinfo_fast(date: str, jcd: str, race: int) -> dict:
+    url = f"https://boatrace.jp/owpc/pc/race/beforeinfo?rno={race}&jcd={jcd}&hd={date}"
+    soup = fetch_soup_fast(url)
+
+    exhibit_map = {}
+    has_valid_exhibit = False
+
+    tbodies = soup.select("tbody.is-fs12")
+    for idx, tbody in enumerate(tbodies[:6], start=1):
+        tr = tbody.find("tr")
+        tds = tr.find_all("td") if tr else []
+        if len(tds) < 8:
+            continue
+
+        ex_time = boat_ai.parse_float(tds[4].get_text(strip=True))
+        tilt = boat_ai.parse_float(tds[5].get_text(strip=True))
+        parts_list = boat_ai.clean_lines(tds[7])
+        parts_str = "・".join(parts_list) if parts_list else "なし"
+
+        if ex_time is not None:
+            has_valid_exhibit = True
+
+        exhibit_map[idx] = {
+            "exhibit_time": ex_time,
+            "tilt": tilt,
+            "parts": parts_str,
+        }
+
+    st_map = {}
+    course_rows = soup.select("div.table1_boatImage1")
+    for course_idx, row in enumerate(course_rows[:6], start=1):
+        num_tag = row.select_one("span.table1_boatImage1Number")
+        time_tag = row.select_one("span.table1_boatImage1Time")
+        if num_tag:
+            boat_num = boat_ai.parse_float(num_tag.get_text(strip=True))
+            if boat_num is not None:
+                st_text = time_tag.get_text(strip=True) if time_tag else "-"
+                st_map[int(boat_num)] = {
+                    "st_course": course_idx,
+                    "st_exhibit": st_text,
+                }
+
+    weather = {}
+    for unit in soup.select("div.weather1_bodyUnit"):
+        label = unit.select_one("span.weather1_bodyUnitLabelTitle")
+        val = unit.select_one("span.weather1_bodyUnitLabelData")
+        if label and val:
+            weather[label.get_text(strip=True)] = val.get_text(strip=True)
+
+    return {
+        "updated": has_valid_exhibit,
+        "exhibit": exhibit_map,
+        "start_display": st_map,
+        "weather": weather,
+    }
+
+
+def fetch_trifecta_odds_fast(date: str, jcd: str, race: int) -> dict:
+    url = f"https://boatrace.jp/owpc/pc/race/odds3t?rno={race}&jcd={jcd}&hd={date}"
+    odds = {}
+    try:
+        soup = fetch_soup_fast(url)
+        tbody = soup.select_one("tbody.is-p3-0")
+        if not tbody:
+            return odds
+
+        second_boats = [0] * 6
+        for tr in tbody.find_all("tr"):
+            tds = tr.find_all("td")
+            if len(tds) == 18:
+                for i in range(6):
+                    base = i * 3
+                    s_num = boat_ai.parse_float(tds[base].get_text(strip=True))
+                    t_num = boat_ai.parse_float(tds[base + 1].get_text(strip=True))
+                    val = boat_ai.parse_float(tds[base + 2].get_text(strip=True))
+                    if s_num is not None:
+                        second_boats[i] = int(s_num)
+                    if t_num is not None and val is not None and second_boats[i] > 0:
+                        odds[(i + 1, second_boats[i], int(t_num))] = val
+            elif len(tds) == 12:
+                for i in range(6):
+                    base = i * 2
+                    t_num = boat_ai.parse_float(tds[base].get_text(strip=True))
+                    val = boat_ai.parse_float(tds[base + 1].get_text(strip=True))
+                    if t_num is not None and val is not None and second_boats[i] > 0:
+                        odds[(i + 1, second_boats[i], int(t_num))] = val
+    except Exception:
+        pass
+    return odds
+
+
 def extract_trifecta_from_block(block) -> list:
-    """HTMLブロックから3連単の (組番tuple, 払戻金int) リストを抽出する"""
     combos = []
     for row in block.select("div.numberSet1_row"):
         txt = row.get_text("", strip=True)
@@ -476,18 +671,13 @@ def extract_trifecta_from_block(block) -> list:
     return results
 
 
-def fetch_trifecta_result(date: str, jcd: str, race: int) -> dict:
-    """公式レース結果ページから3連単の確定結果を取得（UTF-8固定＋3重フォールバック）"""
+def fetch_trifecta_result_fast(date: str, jcd: str, race: int) -> dict:
     url = f"https://boatrace.jp/owpc/pc/race/raceresult?rno={race}&jcd={jcd}&hd={date}"
     try:
-        res = requests.get(url, headers=boat_ai.HEADERS, timeout=15)
-        res.raise_for_status()
-        res.encoding = "utf-8"
-        soup = BeautifulSoup(res.text, "html.parser")
+        soup = fetch_soup_fast(url)
     except Exception as e:
         return {"finished": False, "trifecta": [], "reason": f"結果ページ通信エラー: {e}"}
 
-    # 方法1: 「3連単」を含む tbody から抽出
     for tbody in soup.find_all("tbody"):
         tb_txt = re.sub(r"\s+", "", tbody.get_text())
         if "3連単" in tb_txt or "３連単" in tb_txt:
@@ -495,7 +685,6 @@ def fetch_trifecta_result(date: str, jcd: str, race: int) -> dict:
             if found:
                 return {"finished": True, "trifecta": found, "reason": ""}
 
-    # 方法2: 「3連単」を含む tr から抽出
     for tr in soup.find_all("tr"):
         tr_txt = re.sub(r"\s+", "", tr.get_text())
         if "3連単" in tr_txt or "３連単" in tr_txt:
@@ -503,7 +692,6 @@ def fetch_trifecta_result(date: str, jcd: str, race: int) -> dict:
             if found:
                 return {"finished": True, "trifecta": found, "reason": ""}
 
-    # 方法3: 日本語ラベルに頼らず、3連単パターン(-区切り3艇 + 払戻金額)を持つ最初の tr から抽出
     for tr in soup.find_all("tr"):
         if tr.select("span.is-payout1") or re.search(r"[¥￥\\]\s*[\d,]+", tr.get_text()):
             found = extract_trifecta_from_block(tr)
@@ -513,17 +701,16 @@ def fetch_trifecta_result(date: str, jcd: str, race: int) -> dict:
     return {"finished": False, "trifecta": [], "reason": "確定結果なし（未終了・中止・開催なし）"}
 
 
-def evaluate_race_local(date: str, jcd: str, place: str, race: int, bet_unit: int = 100) -> dict:
-    """1レース分の終了結果とAI買い目を照合して収支を返す（app.py内で完結）"""
-    res_info = fetch_trifecta_result(date, jcd, race)
+def evaluate_race_fast(date: str, jcd: str, place: str, race: int, bet_unit: int = 100) -> dict:
+    res_info = fetch_trifecta_result_fast(date, jcd, race)
     if not res_info.get("finished"):
         return {"race": race, "finished": False, "reason": res_info.get("reason", "")}
 
-    data = boat_ai.parse_racelist(date, jcd, race)
+    data = parse_racelist_fast(date, jcd, race)
     data["place"] = place
 
     try:
-        before = boat_ai.parse_beforeinfo(date, jcd, race)
+        before = parse_beforeinfo_fast(date, jcd, race)
         data["weather"] = before["weather"]
         data["beforeinfo_updated"] = before["updated"]
         for b in data["boats"]:
@@ -535,7 +722,7 @@ def evaluate_race_local(date: str, jcd: str, place: str, race: int, bet_unit: in
     except Exception:
         data["beforeinfo_updated"] = False
 
-    odds_map = boat_ai.fetch_trifecta_odds(date, jcd, race)
+    odds_map = fetch_trifecta_odds_fast(date, jcd, race)
     _, trifecta_probs, _ = boat_ai.score_boats(data, [])
 
     top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
@@ -674,7 +861,7 @@ if mode == "1レース解析":
         jcd = boat_ai.PLACES[place]
         with st.spinner(f"{place} {race}R の公式データを取得中..."):
             try:
-                data = boat_ai.parse_racelist(date_str, jcd, race)
+                data = parse_racelist_fast(date_str, jcd, race)
                 data["place"] = place
             except Exception as e:
                 st.error(f"出走表を取得できませんでした：{e}")
@@ -685,7 +872,7 @@ if mode == "1レース解析":
             wait_box = st.empty()
             for attempt in range(1, max_attempts + 1):
                 try:
-                    before = boat_ai.parse_beforeinfo(date_str, jcd, race)
+                    before = parse_beforeinfo_fast(date_str, jcd, race)
                     if before["updated"]:
                         break
                     if attempt < max_attempts:
@@ -706,7 +893,7 @@ if mode == "1レース解析":
                     if num in before["start_display"]:
                         b.update(before["start_display"][num])
 
-            odds_map = boat_ai.fetch_trifecta_odds(date_str, jcd, race)
+            odds_map = fetch_trifecta_odds_fast(date_str, jcd, race)
 
         ranked, trifecta_probs, notes = boat_ai.score_boats(data, boaters_labels)
         top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
@@ -899,7 +1086,7 @@ if mode == "1レース解析":
 
 
 # ============================================================
-# モード2：終了レース一括検証（的中率・回収率自動集計）
+# モード2：終了レース一括検証（安全寄り並列高速版）
 # ============================================================
 else:
     bc1, bc2 = st.columns([3, 2])
@@ -930,7 +1117,7 @@ else:
         )
 
     stop_on_unfinished = st.toggle("未終了レースが出たら自動ストップ（高速）", value=True)
-    st.caption("終了済みレースを1点100円換算で自動集計します（高速化のためGemini推理はOFF）。")
+    st.caption("3レースずつ同時取得して1点100円換算で集計します（Gemini推理はOFF）。")
 
     bt_run = st.button(
         f"{bt_place} {start_r}R〜{end_r}R を一括検証",
@@ -946,23 +1133,43 @@ else:
         errors = []
         target_races = list(range(start_r, end_r + 1))
         total_targets = len(target_races)
+        batch_size = 3
+        done_count = 0
 
-        for idx_r, rno in enumerate(target_races, start=1):
-            status.info(f"{bt_place} {rno}R を確認中… ({idx_r}/{total_targets})")
+        def _worker(rno: int) -> dict:
             try:
-                ev_res = evaluate_race_local(bt_date_str, jcd, bt_place, rno, bet_unit=100)
-                if ev_res.get("finished"):
-                    rows.append(ev_res)
-                else:
-                    errors.append(f"{rno}R: {ev_res.get('reason', '未終了')}")
-                    if stop_on_unfinished:
-                        break
+                return evaluate_race_fast(bt_date_str, jcd, bt_place, rno, bet_unit=100)
             except Exception as e:
-                errors.append(f"{rno}R エラー: {e}")
-                if idx_r == 1 and "出走表データが見つかりません" in str(e):
+                return {"race": rno, "finished": False, "reason": f"エラー: {e}"}
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=batch_size) as executor:
+            for i in range(0, total_targets, batch_size):
+                batch = target_races[i:i + batch_size]
+                if len(batch) == 1:
+                    label_r = f"{batch[0]}R"
+                else:
+                    label_r = f"{batch[0]}R〜{batch[-1]}R"
+                status.info(f"{bt_place} {label_r} を並列取得中… ({done_count}/{total_targets}R 完了)")
+
+                batch_results = list(executor.map(_worker, batch))
+                batch_results.sort(key=lambda x: x["race"])
+
+                stop_now = False
+                for ev_res in batch_results:
+                    done_count += 1
+                    if ev_res.get("finished"):
+                        rows.append(ev_res)
+                    else:
+                        errors.append(f"{ev_res['race']}R: {ev_res.get('reason', '未終了')}")
+                        if stop_on_unfinished:
+                            stop_now = True
+                            break
+
+                prog.progress(min(1.0, done_count / total_targets))
+                if stop_now:
                     break
-            prog.progress(idx_r / total_targets)
-            time.sleep(0.3)
+                if i + batch_size < total_targets:
+                    time.sleep(0.2)
 
         prog.empty()
         status.empty()
@@ -1061,16 +1268,18 @@ else:
                 pay_txt = " / ".join(f"¥{p:,}" for _, p in r["trifecta"])
 
                 card_cls = "bt-race-card bt-race-card-hit" if (r["ev_hit"] or r["top_hit"]) else "bt-race-card"
+                ev_diff = r["ev_return"] - r["ev_cost"]
+                top_diff = r["top_return"] - r["top_cost"]
 
                 if r["ev_cost"] == 0:
                     ev_pill = '<span class="bt-pill bt-pill-skip">見送り</span>'
                 elif r["ev_hit"]:
-                    ev_pill = f'<span class="bt-pill bt-pill-hit">🎯 的中 {r["ev_return"] - r["ev_cost"]:+,}円</span>'
+                    ev_pill = f'<span class="bt-pill bt-pill-hit">🎯 的中 {ev_diff:+,}円</span>'
                 else:
                     ev_pill = f'<span class="bt-pill bt-pill-miss">外れ -{r["ev_cost"]:,}円</span>'
 
                 if r["top_hit"]:
-                    top_pill = f'<span class="bt-pill bt-pill-hit">🎯 的中 {r["top_return"] - r["top_cost"]:+,}円</span>'
+                    top_pill = f'<span class="bt-pill bt-pill-hit">🎯 的中 {top_diff:+,}円</span>'
                 else:
                     top_pill = f'<span class="bt-pill bt-pill-miss">外れ -{r["top_cost"]:,}円</span>'
 

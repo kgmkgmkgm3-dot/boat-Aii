@@ -1,6 +1,9 @@
 import datetime
 import os
+import re
 import time
+import requests
+from bs4 import BeautifulSoup
 import streamlit as st
 import boat_ai
 import gemini_analyst
@@ -35,7 +38,6 @@ BOAT_STYLE = {
 st.markdown(
     """
 <style>
-/* Streamlit標準の不要なUIを消してアプリ化 */
 #MainMenu, footer, header { visibility: hidden; }
 .stDeployButton { display: none; }
 
@@ -49,7 +51,6 @@ html, body, [class*="css"] {
     max-width: 640px;
 }
 
-/* ブランドヘッダー */
 .brand-bar {
     display: flex;
     align-items: center;
@@ -76,7 +77,6 @@ html, body, [class*="css"] {
     border: 1px solid rgba(56, 189, 248, 0.3);
 }
 
-/* ボタンデザイン */
 .stButton > button {
     border-radius: 10px;
     font-weight: 700;
@@ -96,7 +96,6 @@ html, body, [class*="css"] {
     filter: brightness(1.08);
 }
 
-/* タブの見た目を洗練 */
 .stTabs [data-baseweb="tab-list"] {
     gap: 6px;
     background: #131C31;
@@ -120,7 +119,6 @@ html, body, [class*="css"] {
 }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
-/* レースサマリーヘッダー */
 .race-hero {
     background: linear-gradient(180deg, #16223A 0%, #11192C 100%);
     border: 1px solid rgba(148, 163, 184, 0.18);
@@ -181,7 +179,6 @@ html, body, [class*="css"] {
     border-color: rgba(56, 189, 248, 0.35);
 }
 
-/* セクションラベル */
 .sec-label {
     font-size: 11px;
     font-weight: 800;
@@ -193,7 +190,6 @@ html, body, [class*="css"] {
     justify-content: space-between;
 }
 
-/* 艇番バッジ */
 .boat-badge {
     display: inline-flex; align-items: center; justify-content: center;
     width: 28px; height: 28px; border-radius: 7px; font-weight: 900;
@@ -206,7 +202,6 @@ html, body, [class*="css"] {
     font-size: 13px; line-height: 1;
 }
 
-/* 6艇カード */
 .racer-card {
     background: #131C31;
     border: 1px solid rgba(148, 163, 184, 0.15);
@@ -258,7 +253,6 @@ html, body, [class*="css"] {
 }
 .metrics-grid b { color: #E2E8F0; font-weight: 700; }
 
-/* 買い目カード */
 .bet-card {
     background: #131C31;
     border: 1px solid rgba(148, 163, 184, 0.15);
@@ -280,7 +274,6 @@ html, body, [class*="css"] {
 .ev-high { background: #F59E0B; color: #0F172A; }
 .ev-mid { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
 
-/* 一括検証サマリー・結果カード */
 .bt-summary-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -379,7 +372,6 @@ html, body, [class*="css"] {
     text-decoration: underline;
 }
 
-/* 注意点・AIパネル */
 .note-box {
     background: rgba(56, 189, 248, 0.06);
     border-left: 3px solid #38BDF8;
@@ -439,6 +431,151 @@ def format_bet_list(bets: list, winning_set: set) -> str:
         else:
             parts.append(txt)
     return " / ".join(parts)
+
+
+def extract_trifecta_from_block(block) -> list:
+    """HTMLブロックから3連単の (組番tuple, 払戻金int) リストを抽出する"""
+    combos = []
+    for row in block.select("div.numberSet1_row"):
+        txt = row.get_text("", strip=True)
+        if "=" in txt or "＝" in txt:
+            continue
+        nums = [
+            int(s.get_text(strip=True))
+            for s in row.select("span.numberSet1_number")
+            if s.get_text(strip=True).isdigit()
+        ]
+        if len(nums) == 3:
+            combos.append(tuple(nums))
+
+    if not combos:
+        raw_txt = block.get_text(" ", strip=True)
+        for m in re.finditer(r"([1-6])\s*[-－ー‐−]\s*([1-6])\s*[-－ー‐−]\s*([1-6])", raw_txt):
+            combos.append((int(m.group(1)), int(m.group(2)), int(m.group(3))))
+
+    payouts = []
+    for sp in block.select("span.is-payout1"):
+        digits = re.sub(r"[^\d]", "", sp.get_text(strip=True))
+        if digits:
+            payouts.append(int(digits))
+
+    if not payouts:
+        raw_txt = block.get_text(" ", strip=True)
+        for m in re.finditer(r"[¥￥\\]\s*([\d,]+)", raw_txt):
+            digits = m.group(1).replace(",", "")
+            if digits and int(digits) >= 100:
+                payouts.append(int(digits))
+
+    if not combos or not payouts:
+        return []
+
+    results = []
+    for idx, comb in enumerate(combos):
+        pay = payouts[idx] if idx < len(payouts) else payouts[-1]
+        results.append((comb, pay))
+    return results
+
+
+def fetch_trifecta_result(date: str, jcd: str, race: int) -> dict:
+    """公式レース結果ページから3連単の確定結果を取得（UTF-8固定＋3重フォールバック）"""
+    url = f"https://boatrace.jp/owpc/pc/race/raceresult?rno={race}&jcd={jcd}&hd={date}"
+    try:
+        res = requests.get(url, headers=boat_ai.HEADERS, timeout=15)
+        res.raise_for_status()
+        res.encoding = "utf-8"
+        soup = BeautifulSoup(res.text, "html.parser")
+    except Exception as e:
+        return {"finished": False, "trifecta": [], "reason": f"結果ページ通信エラー: {e}"}
+
+    # 方法1: 「3連単」を含む tbody から抽出
+    for tbody in soup.find_all("tbody"):
+        tb_txt = re.sub(r"\s+", "", tbody.get_text())
+        if "3連単" in tb_txt or "３連単" in tb_txt:
+            found = extract_trifecta_from_block(tbody)
+            if found:
+                return {"finished": True, "trifecta": found, "reason": ""}
+
+    # 方法2: 「3連単」を含む tr から抽出
+    for tr in soup.find_all("tr"):
+        tr_txt = re.sub(r"\s+", "", tr.get_text())
+        if "3連単" in tr_txt or "３連単" in tr_txt:
+            found = extract_trifecta_from_block(tr)
+            if found:
+                return {"finished": True, "trifecta": found, "reason": ""}
+
+    # 方法3: 日本語ラベルに頼らず、3連単パターン(-区切り3艇 + 払戻金額)を持つ最初の tr から抽出
+    for tr in soup.find_all("tr"):
+        if tr.select("span.is-payout1") or re.search(r"[¥￥\\]\s*[\d,]+", tr.get_text()):
+            found = extract_trifecta_from_block(tr)
+            if found:
+                return {"finished": True, "trifecta": found, "reason": ""}
+
+    return {"finished": False, "trifecta": [], "reason": "確定結果なし（未終了・中止・開催なし）"}
+
+
+def evaluate_race_local(date: str, jcd: str, place: str, race: int, bet_unit: int = 100) -> dict:
+    """1レース分の終了結果とAI買い目を照合して収支を返す（app.py内で完結）"""
+    res_info = fetch_trifecta_result(date, jcd, race)
+    if not res_info.get("finished"):
+        return {"race": race, "finished": False, "reason": res_info.get("reason", "")}
+
+    data = boat_ai.parse_racelist(date, jcd, race)
+    data["place"] = place
+
+    try:
+        before = boat_ai.parse_beforeinfo(date, jcd, race)
+        data["weather"] = before["weather"]
+        data["beforeinfo_updated"] = before["updated"]
+        for b in data["boats"]:
+            num = b["boat"]
+            if num in before["exhibit"]:
+                b.update(before["exhibit"][num])
+            if num in before["start_display"]:
+                b.update(before["start_display"][num])
+    except Exception:
+        data["beforeinfo_updated"] = False
+
+    odds_map = boat_ai.fetch_trifecta_odds(date, jcd, race)
+    _, trifecta_probs, _ = boat_ai.score_boats(data, [])
+
+    top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
+    top_bets = [comb for comb, _ in top_prob]
+
+    ev_list = []
+    if odds_map:
+        for comb, prob in trifecta_probs.items():
+            odd = odds_map.get(comb)
+            if odd and prob >= 0.03:
+                ev = prob * odd
+                if ev >= 1.1:
+                    ev_list.append((comb, prob, odd, ev))
+        ev_list.sort(key=lambda x: x[3], reverse=True)
+    ev_bets = [comb for comb, _, _, _ in ev_list[:4]]
+
+    winning_map = dict(res_info["trifecta"])
+
+    top_cost = len(top_bets) * bet_unit
+    top_return = sum(winning_map[c] * bet_unit // 100 for c in top_bets if c in winning_map)
+    top_hit = any(c in winning_map for c in top_bets)
+
+    ev_cost = len(ev_bets) * bet_unit
+    ev_return = sum(winning_map[c] * bet_unit // 100 for c in ev_bets if c in winning_map)
+    ev_hit = any(c in winning_map for c in ev_bets)
+
+    return {
+        "race": race,
+        "finished": True,
+        "title": data.get("title", ""),
+        "trifecta": res_info["trifecta"],
+        "top_bets": top_bets,
+        "top_cost": top_cost,
+        "top_return": top_return,
+        "top_hit": top_hit,
+        "ev_bets": ev_bets,
+        "ev_cost": ev_cost,
+        "ev_return": ev_return,
+        "ev_hit": ev_hit,
+    }
 
 
 # クラウド公開時の簡易パスワード保護
@@ -606,7 +743,6 @@ if mode == "1レース解析":
             "ai_report": ai_report,
         }
 
-    # 解析結果の表示
     res = st.session_state.get("last_result")
     if res:
         data = res["data"]
@@ -617,7 +753,6 @@ if mode == "1レース解析":
         odds_map = res["odds_map"]
         raw_by_boat = {b["boat"]: b for b in data["boats"]}
 
-        # レース概要カード
         chips = []
         if data.get("beforeinfo_updated"):
             chips.append('<span class="info-chip info-chip-ok">直前情報 反映済</span>')
@@ -647,7 +782,6 @@ if mode == "1レース解析":
             note_lines = "<br>".join(f"・{n}" for n in notes)
             st.markdown(f'<div class="note-box">{note_lines}</div>', unsafe_allow_html=True)
 
-        # 3タブ構成でスッキリ表示
         if res["use_ai"]:
             tab_bet, tab_rank, tab_ai = st.tabs(["買い目・期待値", "6艇スコア", "AI展開推理"])
         else:
@@ -770,36 +904,64 @@ if mode == "1レース解析":
 else:
     bc1, bc2 = st.columns([3, 2])
     with bc1:
-        bt_label = st.selectbox("開催場", place_labels, index=23, key="bt_place")
+        bt_label = st.selectbox("開催場", place_labels, index=11, key="bt_place")
         bt_place = bt_label.split()[-1]
     with bc2:
         bt_date = st.date_input("開催日", value=today_jst, key="bt_date")
         bt_date_str = bt_date.strftime("%Y%m%d")
 
-    st.caption("1R〜12Rの終了済みレースを自動取得し、1点100円換算で的中率・回収率を集計します（高速化のためGemini推理はOFF）。")
+    rc1, rc2 = st.columns(2)
+    with rc1:
+        start_r = st.selectbox(
+            "開始R",
+            list(range(1, 13)),
+            index=0,
+            format_func=lambda x: f"{x}R から",
+            key="bt_start_r",
+        )
+    with rc2:
+        if "bt_end_r" not in st.session_state or st.session_state["bt_end_r"] < start_r:
+            st.session_state["bt_end_r"] = 12
+        end_r = st.selectbox(
+            "終了R",
+            list(range(start_r, 13)),
+            format_func=lambda x: f"{x}R まで",
+            key="bt_end_r",
+        )
 
-    bt_run = st.button(f"{bt_place} の終了済み全レースを一括検証", type="primary", use_container_width=True)
+    stop_on_unfinished = st.toggle("未終了レースが出たら自動ストップ（高速）", value=True)
+    st.caption("終了済みレースを1点100円換算で自動集計します（高速化のためGemini推理はOFF）。")
+
+    bt_run = st.button(
+        f"{bt_place} {start_r}R〜{end_r}R を一括検証",
+        type="primary",
+        use_container_width=True,
+    )
 
     if bt_run:
         jcd = boat_ai.PLACES[bt_place]
         prog = st.progress(0.0)
         status = st.empty()
         rows = []
-        skipped = 0
+        errors = []
+        target_races = list(range(start_r, end_r + 1))
+        total_targets = len(target_races)
 
-        for rno in range(1, 13):
-            status.info(f"{bt_place} {rno}R を確認中… ({rno}/12)")
+        for idx_r, rno in enumerate(target_races, start=1):
+            status.info(f"{bt_place} {rno}R を確認中… ({idx_r}/{total_targets})")
             try:
-                ev_res = boat_ai.evaluate_race(bt_date_str, jcd, bt_place, rno, bet_unit=100)
+                ev_res = evaluate_race_local(bt_date_str, jcd, bt_place, rno, bet_unit=100)
                 if ev_res.get("finished"):
                     rows.append(ev_res)
                 else:
-                    skipped += 1
+                    errors.append(f"{rno}R: {ev_res.get('reason', '未終了')}")
+                    if stop_on_unfinished:
+                        break
             except Exception as e:
-                skipped += 1
-                if rno == 1 and "出走表データが見つかりません" in str(e):
+                errors.append(f"{rno}R エラー: {e}")
+                if idx_r == 1 and "出走表データが見つかりません" in str(e):
                     break
-            prog.progress(rno / 12.0)
+            prog.progress(idx_r / total_targets)
             time.sleep(0.3)
 
         prog.empty()
@@ -808,25 +970,30 @@ else:
         st.session_state["backtest_result"] = {
             "place": bt_place,
             "date_str": bt_date_str,
+            "start_r": start_r,
+            "end_r": end_r,
             "rows": rows,
-            "skipped": skipped,
+            "errors": errors,
         }
 
     bt = st.session_state.get("backtest_result")
     if bt:
         rows = bt["rows"]
+        errors = bt.get("errors", [])
         d_fmt = f"{bt['date_str'][:4]}.{bt['date_str'][4:6]}.{bt['date_str'][6:]}"
 
         if not rows:
+            err_detail = "<br>".join(errors[:3]) if errors else ""
             st.markdown(
-                f'<div class="empty-box">{bt["place"]}（{d_fmt}）の終了済みレースが見つかりませんでした。<br>'
-                f'開催がない日か、まだ1Rの結果が確定していない可能性があります。</div>',
+                f'<div class="empty-box">{bt["place"]} {bt["start_r"]}R〜{bt["end_r"]}R（{d_fmt}）の終了済みレースを取得できませんでした。<br>'
+                f'<span style="font-size:11px;color:#F87171;">{err_detail}</span></div>',
                 unsafe_allow_html=True,
             )
         else:
             total_races = len(rows)
+            first_r = rows[0]["race"]
+            last_r = rows[-1]["race"]
 
-            # お宝厳選（最大4点）集計
             ev_bet_races = sum(1 for r in rows if r["ev_cost"] > 0)
             ev_hits = sum(1 for r in rows if r["ev_hit"])
             ev_cost = sum(r["ev_cost"] for r in rows)
@@ -836,7 +1003,6 @@ else:
             ev_roi = (ev_return / ev_cost * 100) if ev_cost > 0 else 0.0
             ev_cls = "bt-pos" if ev_profit > 0 else ("bt-neg" if ev_profit < 0 else "bt-flat")
 
-            # 的中重視（上位6点）集計
             top_hits = sum(1 for r in rows if r["top_hit"])
             top_cost = sum(r["top_cost"] for r in rows)
             top_return = sum(r["top_return"] for r in rows)
@@ -848,7 +1014,7 @@ else:
             st.markdown(
                 f'<div class="race-hero">'
                 f'<div class="race-hero-top">'
-                f'<div class="race-hero-name">{bt["place"]} 一括答え合わせ</div>'
+                f'<div class="race-hero-name">{bt["place"]} {first_r}R〜{last_r}R 答え合わせ</div>'
                 f'<div class="race-hero-date">{d_fmt}</div>'
                 f'</div>'
                 f'<div class="race-hero-sub">{rows[0].get("title", "")}</div>'

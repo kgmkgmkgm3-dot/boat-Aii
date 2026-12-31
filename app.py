@@ -1,4 +1,3 @@
-import concurrent.futures
 import datetime
 import os
 import re
@@ -437,7 +436,7 @@ def format_bet_list(bets: list, winning_set: set) -> str:
 
 
 # ============================================================
-# 安全寄り高速フェッチャー（Session使い回し＋UTF-8固定＋1回リトライ）
+# 安定フェッチャー（Session使い回し＋UTF-8固定＋25秒タイムアウト＋2回リトライ）
 # ============================================================
 def get_session() -> requests.Session:
     if not hasattr(_thread_local, "session"):
@@ -447,19 +446,19 @@ def get_session() -> requests.Session:
     return _thread_local.session
 
 
-def fetch_soup_fast(url: str, retries: int = 1) -> BeautifulSoup:
+def fetch_soup_fast(url: str, retries: int = 2) -> BeautifulSoup:
     sess = get_session()
     last_err = None
     for attempt in range(retries + 1):
         try:
-            res = sess.get(url, timeout=10)
+            res = sess.get(url, timeout=(10, 25))
             res.raise_for_status()
             res.encoding = "utf-8"
             return BeautifulSoup(res.text, "html.parser")
         except Exception as e:
             last_err = e
             if attempt < retries:
-                time.sleep(0.5)
+                time.sleep(1.0)
     raise last_err
 
 
@@ -1086,12 +1085,12 @@ if mode == "1レース解析":
 
 
 # ============================================================
-# モード2：終了レース一括検証（安全寄り並列高速版）
+# モード2：終了レース一括検証（安定・1Rずつ順次取得）
 # ============================================================
 else:
     bc1, bc2 = st.columns([3, 2])
     with bc1:
-        bt_label = st.selectbox("開催場", place_labels, index=11, key="bt_place")
+        bt_label = st.selectbox("開催場", place_labels, index=23, key="bt_place")
         bt_place = bt_label.split()[-1]
     with bc2:
         bt_date = st.date_input("開催日", value=today_jst, key="bt_date")
@@ -1116,8 +1115,8 @@ else:
             key="bt_end_r",
         )
 
-    stop_on_unfinished = st.toggle("未終了レースが出たら自動ストップ（高速）", value=True)
-    st.caption("3レースずつ同時取得して1点100円換算で集計します（Gemini推理はOFF）。")
+    stop_on_unfinished = st.toggle("未終了レースが出たら自動ストップ", value=True)
+    st.caption("1レースずつ安定取得し、1点100円換算で自動集計します（Gemini推理はOFF）。")
 
     bt_run = st.button(
         f"{bt_place} {start_r}R〜{end_r}R を一括検証",
@@ -1133,43 +1132,21 @@ else:
         errors = []
         target_races = list(range(start_r, end_r + 1))
         total_targets = len(target_races)
-        batch_size = 3
-        done_count = 0
 
-        def _worker(rno: int) -> dict:
+        for idx_r, rno in enumerate(target_races, start=1):
+            status.info(f"{bt_place} {rno}R を取得中… ({idx_r}/{total_targets})")
             try:
-                return evaluate_race_fast(bt_date_str, jcd, bt_place, rno, bet_unit=100)
-            except Exception as e:
-                return {"race": rno, "finished": False, "reason": f"エラー: {e}"}
-
-        with concurrent.futures.ThreadPoolExecutor(max_workers=batch_size) as executor:
-            for i in range(0, total_targets, batch_size):
-                batch = target_races[i:i + batch_size]
-                if len(batch) == 1:
-                    label_r = f"{batch[0]}R"
+                ev_res = evaluate_race_fast(bt_date_str, jcd, bt_place, rno, bet_unit=100)
+                if ev_res.get("finished"):
+                    rows.append(ev_res)
                 else:
-                    label_r = f"{batch[0]}R〜{batch[-1]}R"
-                status.info(f"{bt_place} {label_r} を並列取得中… ({done_count}/{total_targets}R 完了)")
-
-                batch_results = list(executor.map(_worker, batch))
-                batch_results.sort(key=lambda x: x["race"])
-
-                stop_now = False
-                for ev_res in batch_results:
-                    done_count += 1
-                    if ev_res.get("finished"):
-                        rows.append(ev_res)
-                    else:
-                        errors.append(f"{ev_res['race']}R: {ev_res.get('reason', '未終了')}")
-                        if stop_on_unfinished:
-                            stop_now = True
-                            break
-
-                prog.progress(min(1.0, done_count / total_targets))
-                if stop_now:
-                    break
-                if i + batch_size < total_targets:
-                    time.sleep(0.2)
+                    errors.append(f"{rno}R: {ev_res.get('reason', '未終了')}")
+                    if stop_on_unfinished:
+                        break
+            except Exception as e:
+                errors.append(f"{rno}R エラー: {e}")
+            prog.progress(idx_r / total_targets)
+            time.sleep(0.2)
 
         prog.empty()
         status.empty()

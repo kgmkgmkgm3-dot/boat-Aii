@@ -115,6 +115,12 @@ html, body, [class*="css"] {
     border-radius: 12px !important;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] details summary {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    border-radius: 12px !important;
+}
 
 /* コピー用コードブロックをスマホで折り返し＆見やすく */
 .stCode pre, [data-testid="stCode"] pre {

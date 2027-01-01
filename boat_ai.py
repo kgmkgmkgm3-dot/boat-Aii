@@ -138,33 +138,39 @@ def fetch_soup(url: str, retries: int = 2, timeout=(10, 25)) -> BeautifulSoup:
 
 
 def fetch_active_places_safe(date_str: str) -> dict:
-    """開催中の全レース場を取得し、中止・順延の会場を自動除外して返す"""
+    """開催中の全レース場を取得し、全レース中止・順延の会場だけを自動除外して返す"""
     code_to_place = {code: name for name, code in PLACES.items()}
-    url = f"https://boatrace.jp/owpc/pc/race/index?hd={date_str}"
+    url = f"https://www.boatrace.jp/owpc/pc/race/index?hd={date_str}"
     active = []
     canceled = []
     try:
         soup = fetch_soup(url, retries=2, timeout=(8, 18))
-        for tbody in soup.select("tbody"):
-            links = tbody.select('a[href*="jcd="]')
+        # 1会場＝1行(tr)単位で判定（複数会場が1つのtbodyにまとまっていても誤除外しない）
+        for tr in soup.select("tr"):
+            links = tr.select('a[href*="jcd="]')
             if not links:
                 continue
-            tbody_text = tbody.get_text(" ", strip=True)
-            is_canceled = ("中止" in tbody_text) or ("順延" in tbody_text)
+            row_jcds = []
             for a in links:
                 m = re.search(r"jcd=(\d{2})", a.get("href", ""))
-                if not m:
-                    continue
-                name = code_to_place.get(m.group(1))
-                if not name:
-                    continue
-                if is_canceled:
-                    if name not in canceled:
-                        canceled.append(name)
-                else:
-                    if name not in active and name not in canceled:
-                        active.append(name)
-        # 万一 tbody 構造が取れなかった場合のフォールバック
+                if m and m.group(1) not in row_jcds:
+                    row_jcds.append(m.group(1))
+            if len(row_jcds) != 1:
+                continue
+            name = code_to_place.get(row_jcds[0])
+            if not name:
+                continue
+            row_text = tr.get_text(" ", strip=True)
+            is_partial = bool(re.search(r"\d+R以降.*(中止|順延)", row_text))
+            is_full_cancel = (("中止" in row_text) or ("順延" in row_text)) and (not is_partial)
+            if is_full_cancel:
+                if name not in canceled:
+                    canceled.append(name)
+            else:
+                if name not in active:
+                    active.append(name)
+
+        # 万一 tr 単位で取れなかった場合のフォールバック
         if not active and not canceled:
             for a in soup.select('a[href*="jcd="]'):
                 m = re.search(r"jcd=(\d{2})", a.get("href", ""))

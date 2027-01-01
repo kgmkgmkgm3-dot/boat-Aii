@@ -50,24 +50,24 @@ place_names = list(boat_ai.PLACES.keys())
 code_to_place = {code: name for name, code in boat_ai.PLACES.items()}
 POPULAR_PLACES = ["大村", "住之江", "平和島", "戸田", "蒲郡", "福岡"]
 
-# 競艇公式6色
+# 競艇公式6色（明るい白背景でも1号艇がクッキリ見える枠線つき）
 BOAT_STYLE = {
-    1: ("#F8FAFC", "#0F172A", "#CBD5E1"),
-    2: ("#1E293B", "#F8FAFC", "#64748B"),
-    3: ("#DC2626", "#FFFFFF", "#EF4444"),
-    4: ("#2563EB", "#FFFFFF", "#3B82F6"),
-    5: ("#FACC15", "#0F172A", "#EAB308"),
-    6: ("#16A34A", "#FFFFFF", "#22C55E"),
+    1: ("#FFFFFF", "#0F172A", "#64748B"),
+    2: ("#1E293B", "#FFFFFF", "#0F172A"),
+    3: ("#DC2626", "#FFFFFF", "#B91C1C"),
+    4: ("#2563EB", "#FFFFFF", "#1D4ED8"),
+    5: ("#FACC15", "#0F172A", "#CA8A04"),
+    6: ("#16A34A", "#FFFFFF", "#15803D"),
 }
 
-# 予想印スタイル
+# 予想印スタイル（白背景でクッキリ映える濃いめ配色）
 MARK_STYLE = {
-    "◎": ("#FF3B6B", "rgba(255, 59, 107, 0.18)"),
-    "○": ("#00E5C3", "rgba(0, 229, 195, 0.18)"),
-    "▲": ("#FACC15", "rgba(250, 204, 21, 0.18)"),
-    "△": ("#60A5FA", "rgba(96, 165, 250, 0.18)"),
-    "☆": ("#94A3B8", "rgba(148, 163, 184, 0.16)"),
-    "":  ("#475569", "transparent"),
+    "◎": ("#E11D48", "#FFE4E6"),
+    "○": ("#0F766E", "#CCFBF1"),
+    "▲": ("#B45309", "#FEF3C7"),
+    "△": ("#1D4ED8", "#DBEAFE"),
+    "☆": ("#475569", "#F1F5F9"),
+    "":  ("#94A3B8", "transparent"),
 }
 
 st.markdown(
@@ -76,9 +76,18 @@ st.markdown(
 #MainMenu, footer, header { visibility: hidden; }
 .stDeployButton { display: none; }
 
+/* アプリ全体を明るいクリアホワイト基調に統一（スマホのダークモードでも明るく表示） */
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stHeader"] {
+    background-color: #F1F5F9 !important;
+    color: #0F172A !important;
+}
+
 html, body, [class*="css"] {
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
     font-variant-numeric: tabular-nums;
+    color: #0F172A;
 }
 .block-container {
     padding-top: 0.85rem;
@@ -86,192 +95,277 @@ html, body, [class*="css"] {
     max-width: 680px;
 }
 
+/* Streamlit標準のテキスト・ラベル・キャプションを濃い文字に統一 */
+.stMarkdown, .stMarkdown p, .stMarkdown li, .stMarkdown h1, .stMarkdown h2, .stMarkdown h3,
+.stCheckbox label, .stToggle label, .stSelectbox label, .stDateInput label,
+.stMultiSelect label, .stTextInput label, .stFileUploader label,
+[data-testid="stWidgetLabel"] p,
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary p {
+    color: #0F172A !important;
+}
+[data-testid="stCaptionContainer"] p,
+.stCaption {
+    color: #475569 !important;
+}
+
+/* エクスパンダー（折りたたみ枠）を明るい白カードに */
+[data-testid="stExpander"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+/* ファイルアップロード枠も明るく */
+[data-testid="stFileUploaderDropzone"] {
+    background-color: #F8FAFC !important;
+    border: 1.5px dashed #94A3B8 !important;
+    border-radius: 10px !important;
+    color: #334155 !important;
+}
+[data-testid="stFileUploaderDropzone"] small,
+[data-testid="stFileUploaderDropzone"] span,
+[data-testid="stFileUploaderDropzone"] div {
+    color: #334155 !important;
+}
+[data-testid="stFileUploaderDropzone"] button {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 1px solid #CBD5E1 !important;
+}
+
+/* ヘッダー */
 .brand-bar {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 2px 2px 11px 2px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-    margin-bottom: 11px;
+    padding: 4px 2px 12px 2px;
+    border-bottom: 2px solid #E2E8F0;
+    margin-bottom: 12px;
 }
-.brand-title { font-size: 21px; font-weight: 900; letter-spacing: 0.05em; color: #FFFFFF; }
-.brand-accent { color: #00E5C3; }
+.brand-title { font-size: 22px; font-weight: 900; letter-spacing: 0.05em; color: #0F172A; }
+.brand-accent { color: #0284C7; }
 .brand-tag {
-    font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
-    background: rgba(0, 229, 195, 0.14); color: #5EEAD4;
-    border: 1px solid rgba(0, 229, 195, 0.38);
+    font-size: 11px; font-weight: 800; padding: 4px 11px; border-radius: 999px;
+    background: #E0F2FE; color: #0369A1;
+    border: 1px solid #7DD3FC;
 }
 
+/* ボタン全般（白ボタン＆鮮やかな青緑メインボタン） */
 .stButton > button {
     border-radius: 11px; font-weight: 800; font-size: 13.5px; min-height: 41px;
-    background-color: #161F33; color: #E2E8F0;
-    border: 1px solid rgba(148, 163, 184, 0.28); transition: all 0.14s ease;
+    background-color: #FFFFFF; color: #1E293B;
+    border: 1.5px solid #CBD5E1;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    transition: all 0.14s ease;
 }
 .stButton > button:hover {
-    background-color: #1F2C47; border-color: rgba(0, 229, 195, 0.6); color: #FFFFFF;
+    background-color: #F0F9FF; border-color: #0284C7; color: #0369A1;
 }
 .stButton > button[kind="primary"] {
-    background: linear-gradient(135deg, #00C6A7 0%, #0EA5E9 100%);
-    color: #06131F; font-weight: 900; border: none;
-    box-shadow: 0 4px 16px rgba(0, 198, 167, 0.32);
+    background: linear-gradient(135deg, #0D9488 0%, #0284C7 100%);
+    color: #FFFFFF !important; font-weight: 900; border: none;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
 }
-.stButton > button[kind="primary"]:hover { filter: brightness(1.08); color: #06131F; }
+.stButton > button[kind="primary"] p {
+    color: #FFFFFF !important;
+}
+.stButton > button[kind="primary"]:hover {
+    filter: brightness(1.06); color: #FFFFFF !important;
+}
+.stButton > button:disabled {
+    background-color: #E2E8F0 !important;
+    color: #94A3B8 !important;
+    border-color: #CBD5E1 !important;
+}
 
+/* チップボタン（st.pills）のライトテーマ対応 */
+button[data-testid="stBaseButton-pills"] {
+    background-color: #FFFFFF !important;
+    color: #1E293B !important;
+    border: 1.5px solid #CBD5E1 !important;
+    font-weight: 800 !important;
+}
+button[data-testid="stBaseButton-pills"]:hover {
+    border-color: #0284C7 !important;
+    color: #0369A1 !important;
+}
+button[data-testid="stBaseButton-pillsActive"] {
+    background: linear-gradient(135deg, #0D9488 0%, #0284C7 100%) !important;
+    color: #FFFFFF !important;
+    border: none !important;
+    font-weight: 900 !important;
+}
+button[data-testid="stBaseButton-pillsActive"] p {
+    color: #FFFFFF !important;
+}
+
+/* リンクボタン（テレボート用） */
 .stLinkButton > a {
     border-radius: 11px !important; font-weight: 800 !important;
-    background: #161F33 !important; border: 1px solid rgba(0, 229, 195, 0.4) !important;
-    color: #5EEAD4 !important;
+    background: #FFFFFF !important; border: 1.5px solid #0D9488 !important;
+    color: #0F766E !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
+/* 入力欄・セレクトボックスを白背景に統一 */
 div[data-baseweb="select"] > div,
-div[data-baseweb="input"] > div {
-    background-color: #161F33 !important;
-    border-color: rgba(148, 163, 184, 0.32) !important;
-    color: #FFFFFF !important; border-radius: 10px !important;
+div[data-baseweb="input"] > div,
+div[data-baseweb="base-input"] {
+    background-color: #FFFFFF !important;
+    border-color: #CBD5E1 !important;
+    color: #0F172A !important; border-radius: 10px !important;
+}
+div[data-baseweb="select"] span,
+div[data-baseweb="input"] input {
+    color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
 }
 
 .panel-label {
-    font-size: 12px; font-weight: 800; color: #5EEAD4; margin: 12px 0 6px 2px;
+    font-size: 12.5px; font-weight: 800; color: #0369A1; margin: 12px 0 6px 2px;
     display: flex; align-items: center; justify-content: space-between;
 }
-.panel-sub { font-size: 11px; color: #94A3B8; font-weight: 600; }
+.panel-sub { font-size: 11px; color: #64748B; font-weight: 700; }
 .sec-label {
-    font-size: 12px; font-weight: 800; color: #E2E8F0; margin: 15px 0 8px 2px;
+    font-size: 12.5px; font-weight: 800; color: #0F172A; margin: 15px 0 8px 2px;
     display: flex; align-items: center; justify-content: space-between;
 }
-.sec-sub { font-size: 11px; color: #94A3B8; font-weight: 600; }
+.sec-sub { font-size: 11px; color: #64748B; font-weight: 700; }
 
+/* タブ */
 .stTabs [data-baseweb="tab-list"] {
-    gap: 6px; background: #111827; padding: 5px; border-radius: 12px;
-    border: 1px solid rgba(148, 163, 184, 0.2);
+    gap: 6px; background: #E2E8F0; padding: 5px; border-radius: 12px;
+    border: 1px solid #CBD5E1;
 }
 .stTabs [data-baseweb="tab"] {
     flex: 1; border-radius: 9px; padding: 9px 8px;
-    font-size: 13px; font-weight: 800; color: #94A3B8; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #475569; justify-content: center;
 }
-.stTabs [aria-selected="true"] { background: #1E293B !important; color: #00E5C3 !important; }
+.stTabs [aria-selected="true"] {
+    background: #FFFFFF !important; color: #0284C7 !important;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+}
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
 /* レースヘッダー */
 .race-hero {
-    background: linear-gradient(180deg, #17223B 0%, #111827 100%);
-    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: #FFFFFF;
+    border: 1.5px solid #CBD5E1;
     border-radius: 14px; padding: 14px 16px; margin: 12px 0 10px 0;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
 }
 .race-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.race-hero-name { font-size: 21px; font-weight: 900; color: #FFFFFF; }
-.race-hero-date { font-size: 12px; color: #94A3B8; font-weight: 700; }
-.race-hero-sub { font-size: 12px; color: #94A3B8; margin-top: 2px; }
+.race-hero-name { font-size: 21px; font-weight: 900; color: #0F172A; }
+.race-hero-date { font-size: 12px; color: #64748B; font-weight: 700; }
+.race-hero-sub { font-size: 12px; color: #475569; margin-top: 2px; font-weight: 600; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .info-chip {
     font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 6px;
-    background: rgba(148, 163, 184, 0.14); color: #E2E8F0;
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: #F1F5F9; color: #334155;
+    border: 1px solid #CBD5E1;
 }
-.info-chip-ok { background: rgba(0, 229, 195, 0.15); color: #5EEAD4; border-color: rgba(0, 229, 195, 0.4); }
-.info-chip-warn { background: rgba(245, 158, 11, 0.18); color: #FDE68A; border-color: rgba(245, 158, 11, 0.4); }
-.info-chip-boost { background: rgba(56, 189, 248, 0.18); color: #BAE6FD; border-color: rgba(56, 189, 248, 0.4); }
+.info-chip-ok { background: #ECFDF5; color: #047857; border-color: #6EE7B7; }
+.info-chip-warn { background: #FFFBEB; color: #B45309; border-color: #FCD34D; }
+.info-chip-boost { background: #E0F2FE; color: #0369A1; border-color: #7DD3FC; }
 
-/* 📸 オリジナル展示スクショ解析テーブルカード（完成イメージ再現） */
+/* 📸 オリジナル展示スクショ解析テーブルカード */
 .orig-card {
-    background: linear-gradient(180deg, #16233B 0%, #11192B 100%);
-    border: 1.5px solid rgba(0, 229, 195, 0.48);
+    background: #FFFFFF;
+    border: 2px solid #10B981;
     border-radius: 14px;
     padding: 13px 14px;
     margin: 10px 0 12px 0;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.1);
 }
-.orig-head {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 9px;
-}
-.orig-title { font-size: 14px; font-weight: 900; color: #FFFFFF; }
+.orig-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.orig-title { font-size: 14px; font-weight: 900; color: #0F172A; }
 .orig-done {
     font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
-    background: rgba(0, 229, 195, 0.18); color: #5EEAD4;
+    background: #D1FAE5; color: #047857;
 }
-.orig-table {
-    width: 100%; border-collapse: collapse; font-size: 12px;
-}
+.orig-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .orig-table th {
-    color: #94A3B8; font-weight: 700; text-align: center;
-    padding: 5px 3px; border-bottom: 1px solid rgba(148, 163, 184, 0.22);
-    font-size: 11px;
+    color: #475569; font-weight: 800; text-align: center;
+    padding: 6px 3px; border-bottom: 2px solid #E2E8F0; font-size: 11px;
+    background: #F8FAFC;
 }
-.orig-table th:first-child { text-align: left; }
+.orig-table th:first-child { text-align: left; padding-left: 6px; }
 .orig-table td {
-    padding: 6px 3px; text-align: center; color: #E2E8F0;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.1);
-    font-weight: 700;
+    padding: 7px 3px; text-align: center; color: #1E293B;
+    border-bottom: 1px solid #E2E8F0; font-weight: 700;
 }
-.orig-table td:first-child { text-align: left; }
-.orig-best { color: #FCD34D !important; font-weight: 900 !important; }
+.orig-table td:first-child { text-align: left; padding-left: 4px; }
+.orig-best { color: #B45309 !important; background: #FEF3C7; font-weight: 900 !important; border-radius: 4px; }
 .orig-eval-pill {
     display: inline-block; font-size: 10.5px; font-weight: 800;
     padding: 2px 6px; border-radius: 5px;
-    background: rgba(0, 229, 195, 0.15); color: #5EEAD4;
-    white-space: nowrap;
+    background: #CCFBF1; color: #0F766E; white-space: nowrap;
 }
-.orig-eval-plain { color: #94A3B8; font-size: 11px; font-weight: 600; }
+.orig-eval-plain { color: #64748B; font-size: 11px; font-weight: 600; }
 
-/* 絶対見送りセンサー */
+/* 絶対見送りセンサー（明るい信号機バナー） */
 .danger-banner { border-radius: 13px; padding: 12px 15px; margin-bottom: 10px; }
-.danger-red { background: linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, #1C131C 75%); border: 1.5px solid rgba(239, 68, 68, 0.65); }
-.danger-yellow { background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, #1B1B15 75%); border: 1.5px solid rgba(245, 158, 11, 0.55); }
-.danger-green { background: linear-gradient(135deg, rgba(0, 229, 195, 0.13) 0%, #122126 75%); border: 1px solid rgba(0, 229, 195, 0.4); }
+.danger-red { background: #FEF2F2; border: 1.5px solid #EF4444; }
+.danger-yellow { background: #FFFBEB; border: 1.5px solid #F59E0B; }
+.danger-green { background: #ECFDF5; border: 1.5px solid #10B981; }
 .danger-title { font-size: 14px; font-weight: 900; margin-bottom: 4px; }
-.danger-red .danger-title { color: #FCA5A5; }
-.danger-yellow .danger-title { color: #FDE68A; }
-.danger-green .danger-title { color: #5EEAD4; }
-.danger-desc { font-size: 12.5px; color: #E2E8F0; line-height: 1.55; }
-.danger-reasons { font-size: 11.5px; color: #CBD5E1; margin-top: 5px; line-height: 1.6; }
+.danger-red .danger-title { color: #B91C1C; }
+.danger-yellow .danger-title { color: #B45309; }
+.danger-green .danger-title { color: #047857; }
+.danger-desc { font-size: 12.5px; color: #1E293B; line-height: 1.55; font-weight: 600; }
+.danger-reasons { font-size: 11.5px; color: #475569; margin-top: 5px; line-height: 1.6; }
 
 /* 直前オッズ急落レーダー */
 .radar-box {
-    background: linear-gradient(135deg, rgba(249, 115, 22, 0.16) 0%, #141D30 75%);
-    border: 1.5px solid rgba(249, 115, 22, 0.55);
+    background: #FFF7ED;
+    border: 1.5px solid #F97316;
     border-radius: 13px; padding: 12px 15px; margin: 10px 0 12px 0;
 }
-.radar-title { font-size: 13.5px; font-weight: 900; color: #FDBA74; margin-bottom: 6px; }
+.radar-title { font-size: 13.5px; font-weight: 900; color: #C2410C; margin-bottom: 6px; }
 .radar-item {
     display: flex; align-items: center; justify-content: space-between;
-    font-size: 12.5px; padding: 5px 0;
-    border-top: 1px solid rgba(148, 163, 184, 0.14);
+    font-size: 12.5px; padding: 6px 0; color: #0F172A;
+    border-top: 1px solid #FED7AA;
 }
 .radar-item:first-of-type { border-top: none; }
 .drop-badge {
     display: inline-block; font-size: 10.5px; font-weight: 900;
     padding: 2px 7px; border-radius: 5px; margin-left: 5px;
-    background: rgba(249, 115, 22, 0.25); color: #FDBA74;
+    background: #FFEDD5; color: #C2410C; border: 1px solid #FDBA74;
 }
 .rise-badge {
     display: inline-block; font-size: 10.5px; font-weight: 900;
     padding: 2px 7px; border-radius: 5px; margin-left: 5px;
-    background: rgba(56, 189, 248, 0.2); color: #BAE6FD;
+    background: #E0F2FE; color: #0369A1; border: 1px solid #7DD3FC;
 }
 
 /* 自信度＆結論カード */
 .wt-verdict {
-    background: linear-gradient(135deg, #142638 0%, #111827 75%);
-    border: 1.5px solid rgba(0, 229, 195, 0.45);
+    background: #FFFFFF;
+    border: 2px solid #0284C7;
     border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
+    box-shadow: 0 3px 10px rgba(2, 132, 199, 0.1);
 }
 .wt-verdict-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .conf-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 900; padding: 4px 11px; border-radius: 8px; }
-.conf-s { background: linear-gradient(135deg, #F59E0B, #EF4444); color: #FFFFFF; }
-.conf-a { background: #00E5C3; color: #06131F; }
-.conf-b { background: #38BDF8; color: #06131F; }
-.conf-skip { background: rgba(148, 163, 184, 0.25); color: #E2E8F0; }
-.conf-red { background: #EF4444; color: #FFFFFF; }
-.conf-reason { font-size: 12px; color: #CBD5E1; font-weight: 600; text-align: right; }
+.conf-s { background: linear-gradient(135deg, #F59E0B, #DC2626); color: #FFFFFF; }
+.conf-a { background: #0D9488; color: #FFFFFF; }
+.conf-b { background: #0284C7; color: #FFFFFF; }
+.conf-skip { background: #E2E8F0; color: #334155; }
+.conf-red { background: #DC2626; color: #FFFFFF; }
+.conf-reason { font-size: 12px; color: #475569; font-weight: 700; text-align: right; }
 .wt-grid-row {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 7px 0; border-top: 1px solid rgba(148, 163, 184, 0.14);
+    padding: 7px 0; border-top: 1px solid #E2E8F0;
 }
-.wt-lbl { font-size: 12px; font-weight: 700; color: #94A3B8; }
-.wt-val { font-size: 14px; font-weight: 800; color: #FFFFFF; text-align: right; }
+.wt-lbl { font-size: 12px; font-weight: 800; color: #64748B; }
+.wt-val { font-size: 14px; font-weight: 800; color: #0F172A; text-align: right; }
 
 /* バッジ類 */
 .boat-badge {
     display: inline-flex; align-items: center; justify-content: center;
     width: 30px; height: 30px; border-radius: 8px; font-weight: 900; font-size: 15px; line-height: 1; flex-shrink: 0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
 }
 .boat-badge-sm {
     display: inline-flex; align-items: center; justify-content: center;
@@ -283,88 +377,99 @@ div[data-baseweb="input"] > div {
 }
 
 /* 出走表カード */
-.wt-racer { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px; padding: 10px 12px; margin-bottom: 7px; }
-.wt-racer-honmei { border-color: rgba(255, 59, 107, 0.55); background: linear-gradient(135deg, rgba(255, 59, 107, 0.09) 0%, #141D30 65%); }
+.wt-racer {
+    background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 12px;
+    padding: 10px 12px; margin-bottom: 8px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.wt-racer-honmei {
+    border-color: #FB7185; background: linear-gradient(135deg, #FFF1F2 0%, #FFFFFF 60%);
+}
 .wt-racer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wt-racer-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.racer-name { font-size: 15px; font-weight: 800; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.class-tag { font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: rgba(148, 163, 184, 0.2); color: #E2E8F0; margin-left: 5px; vertical-align: middle; }
-.class-a1 { background: rgba(245, 158, 11, 0.24); color: #FDE68A; }
-.wt-kg { font-size: 10.5px; color: #94A3B8; font-weight: 700; margin-left: 5px; }
-.boost-dot { font-size: 10.5px; font-weight: 800; color: #38BDF8; margin-left: 4px; }
-.prob-val { font-size: 18px; font-weight: 900; color: #FFFFFF; line-height: 1.05; }
-.score-sub { font-size: 11px; color: #94A3B8; font-weight: 600; }
+.racer-name { font-size: 15px; font-weight: 800; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.class-tag { font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; margin-left: 5px; vertical-align: middle; }
+.class-a1 { background: #FEF3C7; color: #B45309; border-color: #FCD34D; }
+.wt-kg { font-size: 10.5px; color: #64748B; font-weight: 700; margin-left: 5px; }
+.boost-dot { font-size: 10.5px; font-weight: 800; color: #0284C7; margin-left: 4px; }
+.prob-val { font-size: 18px; font-weight: 900; color: #0F172A; line-height: 1.05; }
+.score-sub { font-size: 11px; color: #64748B; font-weight: 700; }
 
-.bar-track { width: 100%; height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.16); margin: 7px 0 6px 0; overflow: hidden; }
-.bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #00E5C3 0%, #38BDF8 100%); }
-.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; font-size: 11.5px; color: #94A3B8; }
-.metrics-grid b { color: #F8FAFC; font-weight: 800; }
+.bar-track { width: 100%; height: 5px; border-radius: 999px; background: #E2E8F0; margin: 7px 0 6px 0; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0D9488 0%, #0284C7 100%); }
+.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; font-size: 11.5px; color: #64748B; font-weight: 600; }
+.metrics-grid b { color: #0F172A; font-weight: 800; }
 
 /* 資金配分＆買い目 */
 .alloc-summary {
-    background: #141D30; border: 1px solid rgba(0, 229, 195, 0.35); border-radius: 12px;
+    background: #FFFFFF; border: 1.5px solid #10B981; border-radius: 12px;
     padding: 12px 14px; margin: 8px 0 10px 0;
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;
+    box-shadow: 0 1px 4px rgba(16, 185, 129, 0.08);
 }
-.alloc-k { font-size: 11px; color: #94A3B8; font-weight: 700; }
-.alloc-v { font-size: 16px; color: #FFFFFF; font-weight: 900; margin-top: 2px; }
-.alloc-v-pos { color: #00E5C3; }
+.alloc-k { font-size: 11px; color: #64748B; font-weight: 800; }
+.alloc-v { font-size: 16px; color: #0F172A; font-weight: 900; margin-top: 2px; }
+.alloc-v-pos { color: #059669; }
 
-.bet-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; }
-.bet-card-ev { background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, #141D30 75%); border: 1.5px solid rgba(245, 158, 11, 0.52); }
-.bet-card-trap { background: linear-gradient(135deg, rgba(239, 68, 68, 0.13) 0%, #141D30 75%); border: 1px solid rgba(239, 68, 68, 0.42); }
+.bet-card {
+    background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 12px;
+    padding: 11px 13px; margin-bottom: 8px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.bet-card-ev { background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 75%); border: 2px solid #F59E0B; }
+.bet-card-trap { background: linear-gradient(135deg, #FEF2F2 0%, #FFFFFF 75%); border: 1.5px solid #F87171; }
 .bet-row-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.bet-row-alloc { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed rgba(148, 163, 184, 0.18); font-size: 12.5px; }
-.stake-pill { background: #00E5C3; color: #06131F; font-weight: 900; padding: 2px 10px; border-radius: 6px; font-size: 13px; }
-.payout-ok { color: #5EEAD4; font-weight: 800; }
-.payout-ng { color: #FCA5A5; font-weight: 800; }
-.bet-odds { font-size: 16.5px; font-weight: 900; color: #FFFFFF; }
-.bet-prob { font-size: 11.5px; color: #CBD5E1; margin-top: 2px; }
+.bet-row-alloc { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed #CBD5E1; font-size: 12.5px; }
+.stake-pill { background: #0D9488; color: #FFFFFF; font-weight: 900; padding: 3px 10px; border-radius: 6px; font-size: 13px; }
+.payout-ok { color: #047857; font-weight: 800; }
+.payout-ng { color: #DC2626; font-weight: 800; }
+.bet-odds { font-size: 16.5px; font-weight: 900; color: #0F172A; }
+.bet-prob { font-size: 11.5px; color: #475569; margin-top: 2px; font-weight: 600; }
 .ev-badge { display: inline-block; font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 6px; margin-left: 5px; }
-.ev-high { background: #F59E0B; color: #0F172A; }
-.ev-mid { background: rgba(148, 163, 184, 0.22); color: #E2E8F0; }
-.ev-trap { background: rgba(239, 68, 68, 0.25); color: #FECACA; }
-.dist-tag { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; margin-top: 4px; background: rgba(0, 229, 195, 0.18); color: #5EEAD4; }
+.ev-high { background: #F59E0B; color: #FFFFFF; }
+.ev-mid { background: #E2E8F0; color: #334155; }
+.ev-trap { background: #FEE2E2; color: #B91C1C; border: 1px solid #FCA5A5; }
+.dist-tag { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; margin-top: 4px; background: #D1FAE5; color: #047857; }
 
-.scan-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 13px; padding: 12px 14px; margin-bottom: 6px; }
-.scan-card-hot { background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, #141D30 75%); border: 1.5px solid rgba(245, 158, 11, 0.55); }
-.scan-card-red { opacity: 0.72; border-color: rgba(239, 68, 68, 0.35); }
+.scan-card { background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 13px; padding: 12px 14px; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+.scan-card-hot { background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 75%); border: 2px solid #F59E0B; }
+.scan-card-red { opacity: 0.78; background: #FEF2F2; border-color: #FCA5A5; }
 .scan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.scan-meta { font-size: 12px; color: #CBD5E1; line-height: 1.6; }
+.scan-meta { font-size: 12px; color: #334155; line-height: 1.6; font-weight: 600; }
 
-.kanpe-box { background: #0F172A; border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 10px; padding: 10px 13px; margin: 8px 0 10px 0; font-size: 13px; color: #F8FAFC; line-height: 1.7; }
+.kanpe-box { background: #ECFDF5; border: 1.5px solid #6EE7B7; border-radius: 10px; padding: 10px 13px; margin: 8px 0 10px 0; font-size: 13.5px; color: #064E3B; line-height: 1.7; }
 .bt-summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0 14px 0; }
-.bt-sum-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.26); border-radius: 14px; padding: 13px 14px; }
-.bt-sum-card-ev { border-color: rgba(245, 158, 11, 0.52); }
-.bt-sum-title { font-size: 12px; font-weight: 800; color: #CBD5E1; margin-bottom: 5px; }
+.bt-sum-card { background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 14px; padding: 13px 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+.bt-sum-card-ev { border: 2px solid #F59E0B; background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 60%); }
+.bt-sum-title { font-size: 12px; font-weight: 800; color: #475569; margin-bottom: 5px; }
 .bt-sum-roi { font-size: 25px; font-weight: 900; line-height: 1.1; }
-.bt-pos { color: #00E5C3; }
-.bt-neg { color: #F87171; }
-.bt-flat { color: #F8FAFC; }
-.bt-sum-meta { font-size: 12px; color: #E2E8F0; margin-top: 7px; line-height: 1.6; }
+.bt-pos { color: #059669; }
+.bt-neg { color: #DC2626; }
+.bt-flat { color: #0F172A; }
+.bt-sum-meta { font-size: 12px; color: #334155; margin-top: 7px; line-height: 1.6; font-weight: 600; }
 
-.bt-race-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; }
-.bt-race-card-hit { border-color: rgba(0, 229, 195, 0.55); background: linear-gradient(135deg, rgba(0, 229, 195, 0.1) 0%, #141D30 70%); }
+.bt-race-card { background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; }
+.bt-race-card-hit { border: 2px solid #10B981; background: linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 65%); }
 .bt-race-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
-.bt-race-no { font-size: 15.5px; font-weight: 900; color: #FFFFFF; min-width: 34px; }
-.bt-payout { font-size: 14.5px; font-weight: 900; color: #FCD34D; }
-.bt-strat-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 12px; padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, 0.14); margin-top: 6px; }
+.bt-race-no { font-size: 15.5px; font-weight: 900; color: #0F172A; min-width: 34px; }
+.bt-payout { font-size: 14.5px; font-weight: 900; color: #B45309; }
+.bt-strat-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 12px; padding-top: 6px; border-top: 1px solid #E2E8F0; margin-top: 6px; }
 .bt-pill { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
-.bt-pill-hit { background: rgba(0, 229, 195, 0.22); color: #5EEAD4; }
-.bt-pill-miss { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
-.bt-pill-skip { background: rgba(56, 189, 248, 0.16); color: #BAE6FD; }
-.bt-combos { font-size: 12px; color: #CBD5E1; margin-top: 3px; word-break: break-word; }
-.bt-hit-comb { color: #5EEAD4; font-weight: 900; text-decoration: underline; }
+.bt-pill-hit { background: #D1FAE5; color: #047857; }
+.bt-pill-miss { background: #F1F5F9; color: #64748B; }
+.bt-pill-skip { background: #E0F2FE; color: #0369A1; }
+.bt-combos { font-size: 12px; color: #334155; margin-top: 3px; word-break: break-word; font-weight: 600; }
+.bt-hit-comb { color: #047857; font-weight: 900; text-decoration: underline; }
 
-.learn-box { background: linear-gradient(135deg, rgba(0, 229, 195, 0.14) 0%, #141D30 70%); border: 1px solid rgba(0, 229, 195, 0.45); border-radius: 14px; padding: 13px 15px; margin: 12px 0 10px 0; }
-.learn-title { font-size: 14px; font-weight: 800; color: #5EEAD4; margin-bottom: 5px; }
-.learn-text { font-size: 12.5px; color: #E2E8F0; line-height: 1.65; }
-.note-box { background: rgba(56, 189, 248, 0.08); border-left: 3.5px solid #00E5C3; border-radius: 0 10px 10px 0; padding: 10px 13px; margin-bottom: 12px; font-size: 12.5px; color: #E2E8F0; line-height: 1.65; }
-.guide-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 14px; padding: 15px 17px; margin-top: 14px; }
-.guide-title { font-size: 14px; font-weight: 800; color: #FFFFFF; margin-bottom: 8px; }
-.guide-step { font-size: 13px; color: #CBD5E1; line-height: 1.75; }
-.guide-step b { color: #00E5C3; }
-.empty-box { background: #141D30; border: 1px dashed rgba(148, 163, 184, 0.32); border-radius: 12px; padding: 16px; text-align: center; font-size: 12.5px; color: #CBD5E1; line-height: 1.65; }
+.learn-box { background: #ECFDF5; border: 1.5px solid #10B981; border-radius: 14px; padding: 13px 15px; margin: 12px 0 10px 0; }
+.learn-title { font-size: 14px; font-weight: 900; color: #047857; margin-bottom: 5px; }
+.learn-text { font-size: 12.5px; color: #1E293B; line-height: 1.65; font-weight: 600; }
+.note-box { background: #FFFFFF; border: 1px solid #CBD5E1; border-left: 4px solid #0284C7; border-radius: 0 10px 10px 0; padding: 10px 13px; margin-bottom: 12px; font-size: 12.5px; color: #1E293B; line-height: 1.65; font-weight: 600; }
+.guide-card { background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 14px; padding: 15px 17px; margin-top: 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+.guide-title { font-size: 14px; font-weight: 900; color: #0F172A; margin-bottom: 8px; }
+.guide-step { font-size: 13px; color: #334155; line-height: 1.75; font-weight: 600; }
+.guide-step b { color: #0284C7; }
+.empty-box { background: #FFFFFF; border: 1.5px dashed #94A3B8; border-radius: 12px; padding: 16px; text-align: center; font-size: 12.5px; color: #475569; line-height: 1.65; font-weight: 600; }
 </style>
 """,
     unsafe_allow_html=True,
@@ -662,7 +767,6 @@ def format_bet_list(bets: list, winning_set: set) -> str:
 
 
 def recompute_result_with_orig(res_obj: dict, orig_data: dict, weights: dict):
-    """オリジナル展示データを使って予想スコア・歪み・見送り判定を一瞬で再計算"""
     ranked, trifecta_probs, notes = boat_ai.score_boats(
         res_obj["data"], res_obj.get("boaters", []), weights=weights, orig_exhibit=orig_data
     )
@@ -980,7 +1084,7 @@ if active_mode == "predict":
         )
 
         # ========================================================
-        # 📸 オリジナル展示スクショ解析パネル（完成イメージ再現）
+        # 📸 オリジナル展示スクショ解析パネル
         # ========================================================
         if orig_data:
             orig_tags = boat_ai.evaluate_orig_exhibit_tags(orig_data)
@@ -1063,7 +1167,7 @@ if active_mode == "predict":
                 if ext["ok"]:
                     st.session_state["orig_exhibit_store"][race_key] = ext["data"]
                     recompute_result_with_orig(res, ext["data"], ai_weights)
-                    res["ai_report"] = ""  # 新データ反映のためAIレポートを再生成可能に
+                    res["ai_report"] = ""
                     st.success("オリジナル展示を読み取り、予想スコアと買い目を更新しました！")
                     time.sleep(0.4)
                     st.rerun()
@@ -1076,7 +1180,6 @@ if active_mode == "predict":
                 res["ai_report"] = ""
                 st.rerun()
 
-            # 万が一の読み取りズレを3秒で直せる手動微調整フォーム
             if orig_data:
                 with st.popover("✏️ 数字にズレがあれば手動で直す"):
                     edited = {}
@@ -1125,7 +1228,7 @@ if active_mode == "predict":
             unsafe_allow_html=True,
         )
 
-        # ウィンチケット風 自信度＆結論カード
+        # 自信度＆結論カード
         conf = compute_confidence(ranked, ev_list, odds_map, danger)
         top1 = ranked[0] if ranked else None
         top2 = ranked[1] if len(ranked) > 1 else None
@@ -1166,7 +1269,7 @@ if active_mode == "predict":
             f'</div>'
             f'<div class="wt-grid-row">'
             f'<span class="wt-lbl">お宝カンペ</span>'
-            f'<span class="wt-val" style="color:#FDE68A;">{kanpe_txt}</span>'
+            f'<span class="wt-val" style="color:#B45309;">{kanpe_txt}</span>'
             f'</div>'
             f'</div>',
             unsafe_allow_html=True,
@@ -1386,7 +1489,7 @@ if active_mode == "predict":
                     f_lines = format_formation_lines([r["comb"] for r in alloc["rows"]])
                     st.markdown(
                         f'<div class="kanpe-box">'
-                        f'<span style="font-size:11px;color:#5EEAD4;font-weight:800;">📝 テレボート投票カンペ（{len(alloc["rows"])}点）</span><br>'
+                        f'<span style="font-size:11px;color:#047857;font-weight:800;">📝 テレボート投票カンペ（{len(alloc["rows"])}点）</span><br>'
                         f'<b>{" ／ ".join(f_lines)}</b>'
                         f'</div>',
                         unsafe_allow_html=True,
@@ -1737,10 +1840,10 @@ elif active_mode == "scanner":
                     f'<div class="{card_cls}">'
                     f'<div class="scan-head">'
                     f'<div style="display:flex;align-items:center;gap:8px;">'
-                    f'<span style="font-size:17px;font-weight:900;color:#FFFFFF;">#{idx} {it["race"]}R</span>'
+                    f'<span style="font-size:17px;font-weight:900;color:#0F172A;">#{idx} {it["race"]}R</span>'
                     f'<span class="conf-badge {conf["cls"]}">{conf["grade"]}</span>'
                     f'</div>'
-                    f'<span style="font-size:11.5px;font-weight:800;color:#CBD5E1;">{danger["icon"]} · {ex_tag}</span>'
+                    f'<span style="font-size:11.5px;font-weight:800;color:#475569;">{danger["icon"]} · {ex_tag}</span>'
                     f'</div>'
                     f'<div class="scan-meta">{honmei_s}<br>{best_txt}</div>'
                     f'</div>',
@@ -1883,7 +1986,7 @@ elif active_mode == "backtest":
             err_detail = "<br>".join(errors[:3]) if errors else ""
             st.markdown(
                 f'<div class="empty-box">{bt["place"]} {bt["start_r"]}R〜{bt["end_r"]}R（{d_fmt}）の終了済みレースを取得できませんでした。<br>'
-                f'<span style="font-size:11.5px;color:#F87171;">{err_detail}</span></div>',
+                f'<span style="font-size:11.5px;color:#DC2626;">{err_detail}</span></div>',
                 unsafe_allow_html=True,
             )
         else:
@@ -2019,14 +2122,14 @@ elif active_mode == "backtest":
                     f'</div>'
                     f'<div class="bt-strat-row">'
                     f'<div style="min-width:0;">'
-                    f'<b style="color:#FDE68A;">お宝厳選</b>'
+                    f'<b style="color:#B45309;">お宝厳選</b>'
                     f'<div class="bt-combos">{format_bet_list(r["ev_bets"], winning_set)}</div>'
                     f'</div>'
                     f'{ev_pill}'
                     f'</div>'
                     f'<div class="bt-strat-row">'
                     f'<div style="min-width:0;">'
-                    f'<b style="color:#5EEAD4;">的中重視6点</b>'
+                    f'<b style="color:#0F766E;">的中重視6点</b>'
                     f'<div class="bt-combos">{format_bet_list(r["top_bets"], winning_set)}</div>'
                     f'</div>'
                     f'{top_pill}'

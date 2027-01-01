@@ -23,48 +23,53 @@ def load_api_key() -> str:
     return ""
 
 
-def extract_orig_exhibit_from_image(image_bytes: bytes, mime_type: str = "image/png") -> dict:
-    """スクショ画像から1〜6号艇のオリジナル展示（1周・まわり足・直線）を自動抽出"""
+def extract_orig_exhibit_from_images(images: list) -> dict:
+    """最大6枚のスクショ画像から1〜6号艇のオリジナル展示（1周・まわり足・直線）を合体して自動抽出"""
     api_key = load_api_key()
     if not api_key:
         return {"ok": False, "error": "Gemini APIキーが未設定です。", "data": {}}
 
-    b64_img = base64.b64encode(image_bytes).decode("utf-8")
-    safe_mime = mime_type if mime_type and mime_type.startswith("image/") else "image/png"
+    if not images:
+        return {"ok": False, "error": "画像が選択されていません。", "data": {}}
 
-    prompt = """この画像は日本の競艇（ボートレース）の「オリジナル展示データ」のスクリーンショットです。
-1号艇〜6号艇それぞれの、以下の3つのタイムの数値を正確に読み取ってください。
+    picked_images = images[:6]
+
+    prompt = f"""これら合計{len(picked_images)}枚の画像は、日本の競艇（ボートレース）の「オリジナル展示データ」のスクリーンショットです。
+（1画面に収まりきらないため、1〜6号艇が複数枚の画像に分かれて写っている場合があります）
+すべての画像を総合して、1号艇〜6号艇それぞれの以下の3つのタイムの数値を正確に読み取り、1つのJSONに統合してください。
+
 - isshu: 1周タイム（一周タイム、例: 36.41 や 37.12 など20〜50秒台）
 - mawari: まわり足タイム（回り足・半周タイム、例: 5.42 や 6.10 など2〜15秒台）
 - chokusen: 直線タイム（例: 6.22 や 7.15 など2〜15秒台）
 
 【重要ルール】
-1. 画像に載っていない項目や読めない項目は無理に推測せず null にしてください。
-2. 必ず以下のJSON形式のみを出力してください（余計な文章やマークダウン記号は不要です）。
-3. 展示タイム（6.75など）と直線タイムの両方がある場合は、必ず「直線」と書かれた列を chokusen に入れてください。
+1. 複数の画像にまたがって1〜6号艇が載っている場合は、すべての艇の情報を漏れなく合体してください。
+2. 同じ艇が複数枚に写っている場合は、より鮮明に読める数値を採用してください。
+3. どの画像にも載っていない項目や読めない項目は無理に推測せず null にしてください。
+4. 必ず以下のJSON形式のみを出力してください（余計な文章やマークダウン記号は不要です）。
+5. 展示タイム（6.75など）と直線タイムの両方がある場合は、必ず「直線」と書かれた列を chokusen に入れてください。
 
-{
-  "1": {"isshu": 36.41, "mawari": 5.42, "chokusen": 6.22},
-  "2": {"isshu": 36.65, "mawari": 5.55, "chokusen": 6.30},
-  "3": {"isshu": null, "mawari": null, "chokusen": null},
-  "4": {"isshu": null, "mawari": null, "chokusen": null},
-  "5": {"isshu": null, "mawari": null, "chokusen": null},
-  "6": {"isshu": null, "mawari": null, "chokusen": null}
-}
+{{
+  "1": {{"isshu": 36.41, "mawari": 5.42, "chokusen": 6.22}},
+  "2": {{"isshu": 36.65, "mawari": 5.55, "chokusen": 6.30}},
+  "3": {{"isshu": null, "mawari": null, "chokusen": null}},
+  "4": {{"isshu": null, "mawari": null, "chokusen": null}},
+  "5": {{"isshu": null, "mawari": null, "chokusen": null}},
+  "6": {{"isshu": null, "mawari": null, "chokusen": null}}
+}}
 """
+
+    req_parts = [{"text": prompt}]
+    for img_bytes, mime_type in picked_images:
+        b64_img = base64.b64encode(img_bytes).decode("utf-8")
+        safe_mime = mime_type if mime_type and mime_type.startswith("image/") else "image/png"
+        req_parts.append({"inline_data": {"mime_type": safe_mime, "data": b64_img}})
 
     last_err = ""
     for model in CANDIDATE_MODELS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         payload = {
-            "contents": [
-                {
-                    "parts": [
-                        {"text": prompt},
-                        {"inline_data": {"mime_type": safe_mime, "data": b64_img}},
-                    ]
-                }
-            ],
+            "contents": [{"parts": req_parts}],
             "generationConfig": {
                 "temperature": 0.1,
                 "maxOutputTokens": 1024,
@@ -72,7 +77,7 @@ def extract_orig_exhibit_from_image(image_bytes: bytes, mime_type: str = "image/
             },
         }
         try:
-            res = requests.post(url, json=payload, timeout=45)
+            res = requests.post(url, json=payload, timeout=55)
             if res.status_code != 200:
                 last_err = f"{model}: HTTP {res.status_code}"
                 continue
@@ -89,7 +94,6 @@ def extract_orig_exhibit_from_image(image_bytes: bytes, mime_type: str = "image/
                 last_err = f"{model}: テキスト空"
                 continue
 
-            # JSONブロックを安全に抽出
             m = re.search(r"\{.*\}", raw_text, re.DOTALL)
             json_str = m.group(0) if m else raw_text
             parsed = json.loads(json_str)
@@ -104,6 +108,11 @@ def extract_orig_exhibit_from_image(image_bytes: bytes, mime_type: str = "image/
             last_err = f"{model}: {e}"
 
     return {"ok": False, "error": last_err or "画像の読み取りに失敗しました。", "data": {}}
+
+
+def extract_orig_exhibit_from_image(image_bytes: bytes, mime_type: str = "image/png") -> dict:
+    """1枚読み取り用（後方互換）"""
+    return extract_orig_exhibit_from_images([(image_bytes, mime_type)])
 
 
 def build_prompt(

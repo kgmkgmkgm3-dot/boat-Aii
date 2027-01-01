@@ -20,7 +20,6 @@ PLACES = {
     "芦屋": "21", "福岡": "22", "唐津": "23", "大村": "24",
 }
 
-# 全24場の水質・イン強度・風への弱さ・まくり傾向プロファイル
 PLACE_PROFILES = {
     "桐生":   {"water": "淡水", "in_base": 19.5, "wind_vuln": 1.05, "makuri_bias": 1.08, "note": "淡水・赤城おろし注意、センターまくり決まりやすい"},
     "戸田":   {"water": "淡水", "in_base": 15.5, "wind_vuln": 1.15, "makuri_bias": 1.25, "note": "日本一狭い淡水・イン受難で3〜4コースまくり天国"},
@@ -60,6 +59,7 @@ HEADERS = {
 }
 
 WEIGHTS_FILE = "ai_weights.json"
+DAILY_CACHE_FILE = "daily_cache.json"
 
 DEFAULT_WEIGHTS = {
     "in_strength_mult": 1.0,
@@ -98,10 +98,11 @@ WEIGHT_LABELS = {
 }
 
 _thread_local = threading.local()
+_daily_cache_mem = {"mtime": None, "data": None}
 
 
 # ============================================================
-# 安定通信（25秒タイムアウト＋セッション使い回し＋自動リトライ）
+# 安定通信＋朝ロボット先取りキャッシュ
 # ============================================================
 def get_session() -> requests.Session:
     if not hasattr(_thread_local, "session"):
@@ -111,20 +112,50 @@ def get_session() -> requests.Session:
     return _thread_local.session
 
 
-def fetch_soup(url: str, retries: int = 2) -> BeautifulSoup:
+def fetch_soup(url: str, retries: int = 2, timeout=(10, 25)) -> BeautifulSoup:
     sess = get_session()
     last_err = None
     for attempt in range(retries + 1):
         try:
-            res = sess.get(url, timeout=(10, 25))
+            res = sess.get(url, timeout=timeout)
             res.raise_for_status()
             res.encoding = "utf-8"
             return BeautifulSoup(res.text, "html.parser")
         except Exception as e:
             last_err = e
             if attempt < retries:
-                time.sleep(1.2 * (attempt + 1))
+                time.sleep(0.8 * (attempt + 1))
     raise last_err
+
+
+def load_daily_cache_file(filepath: str = DAILY_CACHE_FILE) -> dict:
+    """朝ロボットが先取りした当日の出走表キャッシュを読み込む"""
+    if not os.path.exists(filepath):
+        return {}
+    try:
+        mtime = os.path.getmtime(filepath)
+        if _daily_cache_mem["mtime"] == mtime and isinstance(_daily_cache_mem["data"], dict):
+            return _daily_cache_mem["data"]
+        with open(filepath, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            _daily_cache_mem["mtime"] = mtime
+            _daily_cache_mem["data"] = data
+            return data
+    except Exception:
+        pass
+    return {}
+
+
+def get_cached_racelist(date: str, jcd: str, race: int):
+    cache = load_daily_cache_file()
+    if cache.get("date") != date:
+        return None
+    key = f"{jcd}_{int(race):02d}"
+    item = (cache.get("races") or {}).get(key)
+    if item:
+        return copy.deepcopy(item)
+    return None
 
 
 def clean_lines(tag) -> list:
@@ -188,7 +219,6 @@ def save_weights(weights: dict, filepath: str = WEIGHTS_FILE) -> bool:
 # オリジナル展示データ（1周・まわり足・直線）正規化＆評価
 # ============================================================
 def normalize_orig_exhibit(orig_exhibit: dict = None) -> dict:
-    """キーを整数(1〜6)に統一し、安全な範囲の数値だけを抽出する"""
     clean = {}
     if not isinstance(orig_exhibit, dict):
         return clean
@@ -225,7 +255,6 @@ def normalize_orig_exhibit(orig_exhibit: dict = None) -> dict:
 
 
 def evaluate_orig_exhibit_tags(orig_clean: dict) -> dict:
-    """各艇の1周・まわり足・直線から見やすい評価タグを自動生成"""
     if not orig_clean:
         return {}
 
@@ -263,7 +292,6 @@ def evaluate_orig_exhibit_tags(orig_clean: dict) -> dict:
             tags.append("回り足良")
 
         if not tags:
-            # 全体的に遅い場合は弱め表示
             slow_cnt = 0
             if vi is not None and avg_i is not None and (vi - avg_i) >= 0.15:
                 slow_cnt += 1
@@ -288,11 +316,23 @@ def evaluate_orig_exhibit_tags(orig_clean: dict) -> dict:
 
 
 # ============================================================
-# 公式データ取得（出走表・直前情報・体重・気象・オッズ・結果）
+# 公式データ取得（朝キャッシュ優先＋高速タイムアウト対応）
 # ============================================================
-def parse_racelist(date: str, jcd: str, race: int) -> dict:
+def parse_racelist(
+    date: str,
+    jcd: str,
+    race: int,
+    use_daily_cache: bool = True,
+    retries: int = 2,
+    timeout=(10, 25),
+) -> dict:
+    if use_daily_cache:
+        cached = get_cached_racelist(date, jcd, race)
+        if cached:
+            return cached
+
     url = f"https://boatrace.jp/owpc/pc/race/racelist?rno={race}&jcd={jcd}&hd={date}"
-    soup = fetch_soup(url)
+    soup = fetch_soup(url, retries=retries, timeout=timeout)
 
     title_tag = soup.select_one("h2.heading2_titleName")
     race_title = title_tag.get_text(strip=True) if title_tag else "タイトル取得なし"
@@ -378,9 +418,9 @@ def classify_wind_direction(wind_code: int) -> str:
     return ""
 
 
-def parse_beforeinfo(date: str, jcd: str, race: int) -> dict:
+def parse_beforeinfo(date: str, jcd: str, race: int, retries: int = 2, timeout=(10, 25)) -> dict:
     url = f"https://boatrace.jp/owpc/pc/race/beforeinfo?rno={race}&jcd={jcd}&hd={date}"
-    soup = fetch_soup(url)
+    soup = fetch_soup(url, retries=retries, timeout=timeout)
 
     exhibit_map = {}
     has_valid_exhibit = False
@@ -459,11 +499,11 @@ def parse_beforeinfo(date: str, jcd: str, race: int) -> dict:
     }
 
 
-def fetch_trifecta_odds(date: str, jcd: str, race: int) -> dict:
+def fetch_trifecta_odds(date: str, jcd: str, race: int, retries: int = 2, timeout=(10, 25)) -> dict:
     url = f"https://boatrace.jp/owpc/pc/race/odds3t?rno={race}&jcd={jcd}&hd={date}"
     odds = {}
     try:
-        soup = fetch_soup(url)
+        soup = fetch_soup(url, retries=retries, timeout=timeout)
         tbody = soup.select_one("tbody.is-p3-0")
         if not tbody:
             return odds
@@ -689,7 +729,6 @@ def score_boats(
     weight_vals = [b["weight"] for b in boats if b.get("weight") is not None]
     avg_weight = sum(weight_vals) / len(weight_vals) if weight_vals else None
 
-    # オリジナル展示タイムの平均値を事前計算
     def _orig_avg(field):
         vals = [d[field] for d in orig_clean.values() if d.get(field) is not None]
         return (sum(vals) / len(vals)) if len(vals) >= 2 else None
@@ -730,7 +769,6 @@ def score_boats(
             temp_motor_boost = 1.0 + 0.10 * w_mult
             notes.append(f"高温水面（気温 {air_temp:.1f}℃）：全体的に出足低下→上位モーターの差が出やすい")
 
-    # コース並び＆壁の厚さ＆まくり気配（オリジナル直線タイムも連動！）
     course_to_boat = {}
     for b in boats:
         c = b.get("st_course") or b["boat"]
@@ -757,7 +795,6 @@ def score_boats(
         fast_ex = (ab_ex is not None and avg_ex is not None and (avg_ex - ab_ex) >= 0.04)
         fast_st = (ab_st <= 0.15) or (ab_ex_st is not None and ab_ex_st <= 0.10) or ab_is_f
 
-        # オリジナル展示で直線が抜群に速い場合もまくり警戒に連動
         ab_orig = orig_clean.get(ab["boat"], {})
         fast_chokusen = (
             ab_orig.get("chokusen") is not None
@@ -772,7 +809,6 @@ def score_boats(
         atk_txt = "・".join(f"{n}号艇" for n in sorted(makuri_attackers))
         notes.append(f"🔥 壁うす＆まくり警戒：2コース壁薄め→{atk_txt}の一撃＆外連動に注意")
 
-    # オリジナル展示の総合ハイライトメモ
     if orig_clean:
         orig_highlights = []
         for b_no, tinfo in orig_tags.items():
@@ -795,7 +831,6 @@ def score_boats(
         if b.get("st_course") and b["st_course"] != boat_num:
             notes.append(f"進入変化：{boat_num}号艇が {course}コース進入（展示）")
 
-        # 1. コース点＋24場クセ＋気象補正
         if course == 1:
             course_score = in_base
             if wind_speed >= 5.0:
@@ -823,7 +858,6 @@ def score_boats(
             if boat_num in makuri_attackers:
                 course_score += 1.9 * w["st_mult"]
 
-        # 2. 選手実力（全国・当地・級別・2連率）
         nat_win = b.get("nat_win") if b.get("nat_win") is not None else 5.0
         loc_win = b.get("loc_win") if b.get("loc_win") is not None else nat_win
         if loc_win == 0.0:
@@ -846,7 +880,6 @@ def score_boats(
         ren2_blend = nat_2ren * 0.7 + loc_2ren * 0.3
         place_mult = max(0.86, min(1.18, 1.0 + (ren2_blend - 34.0) * 0.0055))
 
-        # 3. モーター＆展示タイム
         motor_2ren = b.get("motor_2ren") if b.get("motor_2ren") is not None else 33.0
         motor_score = motor_2ren * 0.20 * w["motor_mult"] * temp_motor_boost
         if air_temp is not None and air_temp >= 28.0 and motor_2ren < 30.0:
@@ -868,7 +901,6 @@ def score_boats(
         if parts and parts not in ("なし", "-"):
             notes.append(f"部品交換あり：{boat_num}号艇（{parts}）")
 
-        # 3.5 オリジナル展示データ（1周・まわり足・直線）の精密スコア加算
         orig_score = 0.0
         ob = orig_clean.get(boat_num)
         if ob:
@@ -884,7 +916,6 @@ def score_boats(
                 mawari_coef = 1.18 if course in (1, 2) else 1.0
                 mawari_pt = max(-3.5, min(3.5, (avg_mawari - vm) * 28.0 * mawari_coef))
                 orig_score += mawari_pt
-                # 回り足が良い選手は2・3着の道中戦でも強い
                 place_mult *= max(0.92, min(1.12, 1.0 + (avg_mawari - vm) * 0.65))
 
             if vc is not None and avg_chokusen is not None:
@@ -896,7 +927,6 @@ def score_boats(
 
         place_bonus_map[boat_num] = place_mult
 
-        # 4. 体重×水質×風波バランス補正
         weight_score = 0.0
         wt = b.get("weight")
         if wt is not None and avg_weight is not None:
@@ -910,7 +940,6 @@ def score_boats(
             else:
                 weight_score = max(-1.6, min(1.6, diff_w * 0.25 * w["weight_mult"]))
 
-        # 5. スタート力＆F/L警戒
         st_avg = b.get("st_avg") if b.get("st_avg") is not None else 0.17
         st_score = (0.17 - st_avg) * 50.0 * w["st_mult"]
 
@@ -934,7 +963,6 @@ def score_boats(
             elif st_ex_val >= 0.25:
                 st_score -= 2.2 * w["st_mult"]
 
-        # 6. ボーターズ注目艇ブースト
         boaters_bonus = 0.0
         if boat_num in boaters_picks:
             rank = boaters_picks.index(boat_num)
@@ -1011,26 +1039,16 @@ def score_boats(
 
 
 # ============================================================
-# 市場オッズの歪み分析（割安お宝＆売れすぎ罠検知）
+# 市場オッズの歪み分析
 # ============================================================
 def analyze_market_distortion(trifecta_probs: dict, odds_map: dict) -> dict:
     if not odds_map:
-        return {
-            "ev_picks": [],
-            "overbet_traps": [],
-            "detail_map": {},
-            "has_odds": False,
-        }
+        return {"ev_picks": [], "overbet_traps": [], "detail_map": {}, "has_odds": False}
 
     valid_odds = {c: o for c, o in odds_map.items() if o and o > 0}
     inv_sum = sum(1.0 / o for o in valid_odds.values())
     if inv_sum <= 0:
-        return {
-            "ev_picks": [],
-            "overbet_traps": [],
-            "detail_map": {},
-            "has_odds": False,
-        }
+        return {"ev_picks": [], "overbet_traps": [], "detail_map": {}, "has_odds": False}
 
     detail_map = {}
     ev_candidates = []
@@ -1056,14 +1074,8 @@ def analyze_market_distortion(trifecta_probs: dict, odds_map: dict) -> dict:
             tag = "適正"
 
         info = {
-            "comb": comb,
-            "prob": prob,
-            "odd": odd,
-            "market_prob": market_prob,
-            "ev": ev,
-            "edge": edge,
-            "value_ratio": value_ratio,
-            "tag": tag,
+            "comb": comb, "prob": prob, "odd": odd, "market_prob": market_prob,
+            "ev": ev, "edge": edge, "value_ratio": value_ratio, "tag": tag,
         }
         detail_map[comb] = info
 
@@ -1158,30 +1170,19 @@ def evaluate_race(
 
 
 # ============================================================
-# 自律学習エンジン（答え合わせ結果からパラメータを自動最適化）
+# 自律学習エンジン
 # ============================================================
 def _evaluate_weights_on_records(race_records: list, w: dict, bet_unit: int = 100) -> dict:
     total = len(race_records)
     if total == 0:
         return {
-            "objective": -999.0,
-            "avg_log_prob": 0.0,
-            "ev_roi": 0.0,
-            "ev_hits": 0,
-            "ev_bet_races": 0,
-            "top_roi": 0.0,
-            "top_hits": 0,
-            "total_races": 0,
+            "objective": -999.0, "avg_log_prob": 0.0, "ev_roi": 0.0,
+            "ev_hits": 0, "ev_bet_races": 0, "top_roi": 0.0, "top_hits": 0, "total_races": 0,
         }
 
     log_prob_sum = 0.0
-    ev_cost = 0
-    ev_return = 0
-    ev_hits = 0
-    ev_bet_races = 0
-    top_cost = 0
-    top_return = 0
-    top_hits = 0
+    ev_cost = ev_return = ev_hits = ev_bet_races = 0
+    top_cost = top_return = top_hits = 0
 
     for rec in race_records:
         data = rec["data"]
@@ -1245,11 +1246,8 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
 
     if not race_records:
         return {
-            "improved": False,
-            "before": before_metrics,
-            "after": before_metrics,
-            "new_weights": base_w,
-            "changes": ["学習対象の終了レースがありません。"],
+            "improved": False, "before": before_metrics, "after": before_metrics,
+            "new_weights": base_w, "changes": ["学習対象の終了レースがありません。"],
         }
 
     best_w = copy.deepcopy(base_w)
@@ -1257,24 +1255,12 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
 
     step_schedules = [
         {
-            "in_strength_mult": 0.08,
-            "skill_mult": 0.08,
-            "motor_mult": 0.10,
-            "st_mult": 0.10,
-            "weather_mult": 0.12,
-            "weight_mult": 0.15,
-            "suji_mult": 0.12,
-            "temperature": 1.0,
+            "in_strength_mult": 0.08, "skill_mult": 0.08, "motor_mult": 0.10, "st_mult": 0.10,
+            "weather_mult": 0.12, "weight_mult": 0.15, "suji_mult": 0.12, "temperature": 1.0,
         },
         {
-            "in_strength_mult": 0.04,
-            "skill_mult": 0.04,
-            "motor_mult": 0.05,
-            "st_mult": 0.05,
-            "weather_mult": 0.06,
-            "weight_mult": 0.08,
-            "suji_mult": 0.06,
-            "temperature": 0.5,
+            "in_strength_mult": 0.04, "skill_mult": 0.04, "motor_mult": 0.05, "st_mult": 0.05,
+            "weather_mult": 0.06, "weight_mult": 0.08, "suji_mult": 0.06, "temperature": 0.5,
         },
     ]
 
@@ -1298,12 +1284,9 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
     best_w["last_updated"] = now_str
     hist = list(base_w.get("history", []))
     hist.append({
-        "time": now_str,
-        "races": len(race_records),
-        "before_ev_roi": before_metrics["ev_roi"],
-        "after_ev_roi": best_metrics["ev_roi"],
-        "before_top_roi": before_metrics["top_roi"],
-        "after_top_roi": best_metrics["top_roi"],
+        "time": now_str, "races": len(race_records),
+        "before_ev_roi": before_metrics["ev_roi"], "after_ev_roi": best_metrics["ev_roi"],
+        "before_top_roi": before_metrics["top_roi"], "after_top_roi": best_metrics["top_roi"],
     })
     best_w["history"] = hist[-20:]
 
@@ -1318,17 +1301,14 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
         changes.append("今の設定が一番バランスが良いため、大きく変えずに維持しました。")
 
     return {
-        "improved": improved,
-        "before": before_metrics,
-        "after": best_metrics,
-        "new_weights": best_w,
-        "changes": changes,
+        "improved": improved, "before": before_metrics, "after": best_metrics,
+        "new_weights": best_w, "changes": changes,
     }
 
 
 def main():
     today_str = datetime.datetime.now().strftime("%Y%m%d")
-    parser = argparse.ArgumentParser(description="競艇AI Ver.5（オリジナル展示スクショ対応＋24場水質＋自律学習）")
+    parser = argparse.ArgumentParser(description="競艇AI Ver.6（高速並列＋朝キャッシュ＋複数スクショ対応）")
     parser.add_argument("--place", required=True, help="開催場 (例: 平和島)")
     parser.add_argument("--race", required=True, type=int, help="レース番号 (1〜12)")
     parser.add_argument("--date", default=today_str, help=f"開催日 YYYYMMDD (省略時は今日: {today_str})")

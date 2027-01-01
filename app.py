@@ -1915,7 +1915,7 @@ if active_mode == "predict":
                             d_try["place"] = place
                             b_try = cached_parse_beforeinfo(date_str, jcd_f, r_try, bust=get_shared_cache()["bust_counter"])
                             d_try = boat_ai.merge_beforeinfo(d_try, b_try)
-                            o_try = cached_parse_odds3t(date_str, jcd_f, r_try, bust=get_shared_cache()["bust_counter"])
+                            o_try = cached_fetch_trifecta_odds(date_str, jcd_f, r_try, bust=get_shared_cache()["bust_counter"])
                             rk_try, nt_try = boat_ai.score_race(d_try, weights=ai_weights)
                             ev_try = boat_ai.find_value_bets(rk_try, o_try, min_ev=1.10, min_prob=0.012, top_n=8)
                             dg_try = evaluate_danger_sensor(d_try, rk_try, ev_try, o_try)

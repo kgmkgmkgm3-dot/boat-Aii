@@ -5,6 +5,7 @@ import json
 import os
 import re
 import time
+import urllib.parse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import streamlit as st
@@ -115,6 +116,23 @@ html, body, [class*="css"] {
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
+/* コピー用コードブロックをスマホで折り返し＆見やすく */
+.stCode pre, [data-testid="stCode"] pre {
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    background-color: #F8FAFC !important;
+    color: #0F172A !important;
+    border: 1.5px solid #CBD5E1 !important;
+    border-radius: 10px !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif !important;
+    font-size: 13px !important;
+    line-height: 1.65 !important;
+}
+.stCode code, [data-testid="stCode"] code {
+    color: #0F172A !important;
+    white-space: pre-wrap !important;
+}
+
 [data-testid="stFileUploaderDropzone"] {
     background-color: #F8FAFC !important;
     border: 1.5px dashed #94A3B8 !important;
@@ -147,7 +165,7 @@ html, body, [class*="css"] {
     border: 1px solid #7DD3FC;
 }
 
-/* 全ボタンをダークモード完全防止（真っ黒ボタンバグ修正） */
+/* 全ボタンをダークモード完全防止 */
 .stButton button,
 .stDownloadButton button,
 [data-testid="stPopover"] button,
@@ -203,7 +221,6 @@ button[data-testid="stBaseButton-primary"]:hover {
     color: #94A3B8 !important;
 }
 
-/* チップボタン（st.pills）もダークモード完全防止 */
 button[data-testid="stBaseButton-pills"] {
     background-color: #FFFFFF !important;
     color: #1E293B !important;
@@ -234,6 +251,9 @@ button[data-testid="stBaseButton-pillsActive"] span {
     background: #FFFFFF !important; border: 1.5px solid #0D9488 !important;
     color: #0F766E !important; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
+.stLinkButton > a p, .stLinkButton > a span {
+    color: #0F766E !important;
+}
 
 div[data-baseweb="select"] > div,
 div[data-baseweb="input"] > div,
@@ -257,7 +277,6 @@ div[data-baseweb="input"] input {
 }
 .sec-sub { font-size: 11px; color: #64748B; font-weight: 700; }
 
-/* タブ（文字が白く消えるバグを完全修正） */
 .stTabs [data-baseweb="tab-list"] {
     gap: 6px; background: #E2E8F0 !important; padding: 5px; border-radius: 12px;
     border: 1px solid #CBD5E1;
@@ -452,6 +471,14 @@ div[data-baseweb="input"] input {
 .scan-card-red { opacity: 0.78; background: #FEF2F2; border-color: #FCA5A5; }
 .scan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .scan-meta { font-size: 12px; color: #334155; line-height: 1.6; font-weight: 600; }
+
+.pack-banner {
+    background: linear-gradient(135deg, #F0F9FF 0%, #ECFDF5 100%);
+    border: 2px solid #0284C7; border-radius: 14px;
+    padding: 13px 15px; margin: 10px 0 8px 0;
+}
+.pack-banner-title { font-size: 14.5px; font-weight: 900; color: #0369A1; margin-bottom: 4px; }
+.pack-banner-sub { font-size: 12px; color: #334155; font-weight: 600; line-height: 1.55; }
 
 .kanpe-box { background: #ECFDF5; border: 1.5px solid #6EE7B7; border-radius: 10px; padding: 10px 13px; margin: 8px 0 10px 0; font-size: 13.5px; color: #064E3B; line-height: 1.7; }
 .bt-summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0 14px 0; }
@@ -984,7 +1011,7 @@ if APP_PASSWORD:
 
 ai_weights = st.session_state["ai_weights"]
 trained_n = ai_weights.get("trained_races", 0)
-brain_tag = f"PRO · 学習済 {trained_n}R" if trained_n > 0 else "PRO · 1枚自動読込"
+brain_tag = f"PRO · 学習済 {trained_n}R" if trained_n > 0 else "PRO · note＆X連携"
 
 st.markdown(
     f'<div class="brand-bar">'
@@ -1137,7 +1164,7 @@ if active_mode == "predict":
         st.markdown(
             '<div class="guide-card">'
             '<div class="guide-title">⚡ 最強の使い方（3ステップ）</div>'
-            '<div class="guide-step"><b>1.</b> 迷ったら「🔍 お宝探し」で今日いちばんおいしいレースを発見</div>'
+            '<div class="guide-step"><b>1.</b> 「🔍 お宝探し」でおいしいレース発見（そのままnoteパック＆X告知も作れます！）</div>'
             '<div class="guide-step"><b>2.</b> 勝負レースは<b>「📸 オリジナル展示スクショ」を1枚選ぶだけ</b>で自動反映！</div>'
             '<div class="guide-step"><b>3.</b> 締切3分前に「🔄 高速再チェック」で急売れサインを確認して投票</div>'
             '</div>',
@@ -1253,7 +1280,6 @@ if active_mode == "predict":
                 label_visibility="collapsed",
             )
 
-            # 1枚選ばれた瞬間に自動で1発読み取り＆反映
             if orig_img is not None:
                 img_bytes = orig_img.getvalue()
                 img_mime = orig_img.type or "image/png"
@@ -1397,7 +1423,7 @@ if active_mode == "predict":
             unsafe_allow_html=True,
         )
 
-        # 📡 直前オッズ＆展示だけ高速再チェック（真っ黒ボタン修正済）
+        # 📡 直前オッズ＆展示だけ高速再チェック
         rc_btn1, rc_btn2 = st.columns([3, 1])
         with rc_btn1:
             fast_recheck = st.button(
@@ -1701,7 +1727,7 @@ if active_mode == "predict":
 
 
 # ============================================================
-# モード2：🔍 お宝レース自動スキャナー
+# モード2：🔍 お宝レース自動スキャナー（＋noteパック＆Xワンタップ連携）
 # ============================================================
 elif active_mode == "scanner":
     scan_date = st.session_state.get("scan_date", today_jst)
@@ -1745,15 +1771,16 @@ elif active_mode == "scanner":
             "items": found_items, "elapsed": elapsed, "cache_hits": cache_hits,
             "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
         }
+        st.session_state.pop("note_pack_result", None)
 
     sr = st.session_state.get("scan_result")
     if not sr:
         st.markdown(
             '<div class="guide-card">'
-            '<div class="guide-title">🔍 安定×快適・お宝レース自動スキャナー</div>'
-            '<div class="guide-step"><b>1.</b> 優しい2レーン並列＋取りこぼし自動回収で、全12Rを約25〜40秒で巡回</div>'
-            '<div class="guide-step"><b>2.</b> 2回目以降は出走表を取り直さず、<b>オッズ＆展示の手直しだけ</b>でさらに時短！</div>'
-            '<div class="guide-step"><b>3.</b> 気になったレースを押して、オリジナル展示スクショを1枚選ぶだけで完成</div>'
+            '<div class="guide-title">🔍 お宝スキャナー ＆ noteパック自動作成</div>'
+            '<div class="guide-step"><b>1.</b> 開催場をスキャンして、期待値の高い「お宝レース」をランキング表示</div>'
+            '<div class="guide-step"><b>2.</b> 自信度S・Aの数レースを選んで<b>「📝 noteパック記事＆X告知」</b>を1タップで自動作成！</div>'
+            '<div class="guide-step"><b>3.</b> パスワード不要で、あなたのnote＆Xへそのままワンタップ投稿できます</div>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -1792,7 +1819,149 @@ elif active_mode == "scanner":
                     "items": found_items, "elapsed": elapsed, "cache_hits": cache_hits,
                     "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
                 }
+                st.session_state.pop("note_pack_result", None)
                 st.rerun()
+
+            # ========================================================
+            # 📦 noteお宝パック記事 ＆ Xワンタップ連携パネル
+            # ========================================================
+            st.markdown(
+                '<div class="pack-banner">'
+                '<div class="pack-banner-title">📦 noteお宝パック ＆ Xワンタップ告知</div>'
+                '<div class="pack-banner-sub">データ重視のクールなプロ記事（無料エリア＋有料エリア）とX告知文を1タップで自動作成します。</div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+
+            np_existing = st.session_state.get("note_pack_result")
+            with st.expander(
+                "📝 お宝数レースを選んで note記事＆X告知を作る",
+                expanded=bool(np_existing),
+            ):
+                item_by_rno = {it["race"]: it for it in items}
+                rno_options = [it["race"] for it in items]
+
+                # おすすめ初期選択：お宝あり＆赤信号以外の上位3〜4レース
+                hot_default = [
+                    it["race"] for it in items
+                    if it["ev_list"] and it["danger"]["level"] != "RED"
+                ][:4]
+                if not hot_default:
+                    hot_default = rno_options[:3]
+
+                picked_rnos = st.multiselect(
+                    "パックに入れるレースを選ぶ（おすすめ2〜5レース）",
+                    options=rno_options,
+                    default=hot_default,
+                    format_func=lambda r: (
+                        f"{r}R｜{item_by_rno[r]['conf']['grade']}・"
+                        f"最大EV {item_by_rno[r]['max_ev']:.2f}（{item_by_rno[r]['danger']['icon']}）"
+                    ),
+                    key=f"pack_sel_{sr['date_str']}_{sr['place']}_{sr.get('updated_hm', '')}",
+                )
+
+                pack_budget = st.selectbox(
+                    "記事に載せる1レースあたり予算目安",
+                    [500, 1000, 2000, 3000],
+                    index=1,
+                    format_func=lambda y: f"¥{y:,}（トリガミ防止配分）",
+                    key="pack_budget_sel",
+                )
+
+                gen_pack_btn = st.button(
+                    f"📝 選んだ {len(picked_rnos)}レースで note記事＆X告知を作成する",
+                    type="primary",
+                    use_container_width=True,
+                    disabled=(len(picked_rnos) == 0),
+                    key="btn_gen_note_pack",
+                )
+
+                if gen_pack_btn and picked_rnos:
+                    pack_entries = []
+                    for rno in sorted(picked_rnos):
+                        it = item_by_rno[rno]
+                        ev_list = it["ev_list"]
+                        detail_map = it["distortion"].get("detail_map", {})
+                        odds_map = it["odds_map"]
+                        if ev_list:
+                            t_items = [
+                                {"comb": c, "prob": p, "odd": o, "ev": e, "detail": detail_map.get(c, {})}
+                                for c, p, o, e in ev_list[:4]
+                            ]
+                            f_combos = [c for c, _, _, _ in ev_list[:4]]
+                        else:
+                            t_items = [
+                                {
+                                    "comb": c, "prob": p, "odd": odds_map.get(c),
+                                    "ev": (p * odds_map[c]) if odds_map.get(c) else 0.0,
+                                    "detail": detail_map.get(c, {}),
+                                }
+                                for c, p in it["top_prob"][:4]
+                            ]
+                            f_combos = [c for c, _ in it["top_prob"][:4]]
+
+                        alloc = allocate_budget(t_items, pack_budget, mode="even_return")
+                        form_str = " ／ ".join(format_formation_lines(f_combos)) if f_combos else "-"
+                        pack_entries.append({
+                            "race": rno,
+                            "data": it["data"],
+                            "ranked": it["ranked"],
+                            "notes": it["notes"],
+                            "conf": it["conf"],
+                            "danger": it["danger"],
+                            "alloc_rows": alloc["rows"],
+                            "fallback_combos": it["top_prob"][:4],
+                            "formation_str": form_str,
+                        })
+
+                    with st.spinner(f"クールなプロ記事（{len(pack_entries)}Rパック）＆X告知文を作成中..."):
+                        np_res = gemini_analyst.generate_note_pack(
+                            sr["place"], sr["date_str"], pack_entries, budget_yen=pack_budget
+                        )
+                    if np_res.get("ok"):
+                        st.session_state["note_pack_result"] = np_res
+                        st.rerun()
+                    else:
+                        st.error(f"作成に失敗しました：{np_res.get('error')}")
+
+                np_res = st.session_state.get("note_pack_result")
+                if np_res and np_res.get("ok"):
+                    st.markdown(
+                        '<div class="sec-label"><span>① noteに貼り付ける（右上のコピーボタンで1タップ）</span><span class="sec-sub">有料ラインを引いて公開</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                    st.caption("▼ 記事タイトル")
+                    st.code(np_res["title"], language=None)
+                    st.caption("▼ 記事本文（━━━ここから有料エリア━━━ の位置でnoteの有料ラインを引いてください）")
+                    st.code(np_res["body"], language=None)
+
+                    st.link_button(
+                        "📝 noteの新規投稿画面を開く（貼って公開する）",
+                        "https://note.com/notes/new",
+                        use_container_width=True,
+                    )
+
+                    st.markdown(
+                        '<div class="sec-label"><span>② X（旧Twitter）でワンタップ告知</span><span class="sec-sub">URLを貼ると自動合体</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                    note_url_input = st.text_input(
+                        "公開したnoteのURL（任意・貼ると告知文の下に自動でくっつきます）",
+                        placeholder="https://note.com/...",
+                        key="pack_note_url_input",
+                    ).strip()
+
+                    final_x_text = np_res["x_post"]
+                    if note_url_input:
+                        final_x_text = f"{final_x_text}\n{note_url_input}"
+
+                    st.code(final_x_text, language=None)
+                    x_share_url = f"https://twitter.com/intent/tweet?text={urllib.parse.quote(final_x_text)}"
+                    st.link_button(
+                        "🐦 Xを開いてこのままポストする",
+                        x_share_url,
+                        use_container_width=True,
+                    )
 
             def jump_to_race(item_obj: dict):
                 st.session_state["selected_place"] = item_obj["place"]

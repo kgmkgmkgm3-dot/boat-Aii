@@ -401,8 +401,8 @@ button[data-testid="stBaseButton-primary"] p {
     color: #9C9486 !important;
 }
 
-/* ピル（iPhoneダークモードでの白黒反転を完全封殺！） */
-[data-testid="stButtonGroup"] button,
+/* ピル（未選択＝白＋ゴールド枠、選択中＝漆黒＋ゴールド文字を確実に分離） */
+[data-testid="stButtonGroup"] button:not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-checked="true"]):not([kind="pillsActive"]):not([data-testid*="Active"]),
 button[kind="pills"],
 button[data-testid="stBaseButton-pills"] {
     background-color: #FFFFFF !important;
@@ -415,8 +415,8 @@ button[data-testid="stBaseButton-pills"] {
     padding: 4px 11px !important;
     box-shadow: 0 1px 3px rgba(20, 21, 25, 0.04) !important;
 }
-[data-testid="stButtonGroup"] button p,
-[data-testid="stButtonGroup"] button span,
+[data-testid="stButtonGroup"] button:not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-checked="true"]):not([kind="pillsActive"]):not([data-testid*="Active"]) p,
+[data-testid="stButtonGroup"] button:not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-checked="true"]):not([kind="pillsActive"]):not([data-testid*="Active"]) span,
 button[kind="pills"] p,
 button[kind="pills"] span,
 button[data-testid="stBaseButton-pills"] p,
@@ -424,20 +424,32 @@ button[data-testid="stBaseButton-pills"] span {
     color: #141519 !important;
 }
 [data-testid="stButtonGroup"] button[aria-pressed="true"],
+[data-testid="stButtonGroup"] button[aria-selected="true"],
+[data-testid="stButtonGroup"] button[aria-checked="true"],
 [data-testid="stButtonGroup"] button[kind="pillsActive"],
+[data-testid="stButtonGroup"] button[data-testid*="Active"],
 button[kind="pillsActive"],
 button[data-testid="stBaseButton-pillsActive"] {
     background: linear-gradient(135deg, #22252D 0%, #101116 100%) !important;
+    background-color: #141519 !important;
     color: #F3D58A !important;
     border: 1.5px solid #C59B43 !important;
     font-weight: 900 !important;
+    font-size: 12.5px !important;
     border-radius: 999px !important;
+    padding: 4px 11px !important;
     box-shadow: 0 3px 10px rgba(20, 21, 25, 0.16) !important;
 }
 [data-testid="stButtonGroup"] button[aria-pressed="true"] p,
 [data-testid="stButtonGroup"] button[aria-pressed="true"] span,
+[data-testid="stButtonGroup"] button[aria-selected="true"] p,
+[data-testid="stButtonGroup"] button[aria-selected="true"] span,
+[data-testid="stButtonGroup"] button[aria-checked="true"] p,
+[data-testid="stButtonGroup"] button[aria-checked="true"] span,
 [data-testid="stButtonGroup"] button[kind="pillsActive"] p,
 [data-testid="stButtonGroup"] button[kind="pillsActive"] span,
+[data-testid="stButtonGroup"] button[data-testid*="Active"] p,
+[data-testid="stButtonGroup"] button[data-testid*="Active"] span,
 button[kind="pillsActive"] p,
 button[kind="pillsActive"] span,
 button[data-testid="stBaseButton-pillsActive"] p,
@@ -1374,7 +1386,11 @@ st.markdown(
 
 @st.cache_data(ttl=300, show_spinner=False)
 def load_venue_ranking_data(weights_sig: str = "") -> dict:
-    """venue_ranking.json を0秒読込（未作成なら race_history.json から即集計）"""
+    """venue_ranking.json を0秒読込（未作成ならライブ集計キャッシュ or race_history.json から即集計）"""
+    sc_rank = get_shared_cache().get("live_venue_ranking")
+    if isinstance(sc_rank, dict) and (sc_rank.get("by_date") or sc_rank.get("cumulative")):
+        return sc_rank
+
     rank_path = "venue_ranking.json"
     if os.path.exists(rank_path):
         try:
@@ -1414,11 +1430,55 @@ def render_lux_ranking_hero(ai_weights: dict, max_rows: int = 4):
             '<div class="lux-head-ico">🏆</div>'
             '</div>'
             '<div class="lux-card-body">'
-            '<div style="text-align:center;padding:8px 4px;font-size:12.5px;color:#6E675C;font-weight:700;line-height:1.65;">'
-            '毎晩22:45の自動学習が完了すると、<br>ここに全場の的中率・回収率TOPランキングが自動表示されます。'
+            '<div style="text-align:center;padding:6px 4px 2px 4px;font-size:12.5px;color:#6E675C;font-weight:700;line-height:1.65;">'
+            'まだ全場ランキングが未集計です。<br>下のボタンから直近開催日の本物データを今すぐ集計できます。'
             '</div></div></div>',
             unsafe_allow_html=True,
         )
+        if st.button("直近の開催日から全場ランキングを今すぐ集計する", type="primary", use_container_width=True, key="btn_fetch_live_ranking"):
+            with st.spinner("直近開催日の終了レース（本物データ）を集計中..."):
+                try:
+                    import auto_trainer
+                    from concurrent.futures import ThreadPoolExecutor, as_completed
+                    now_j = datetime.datetime.now(JST)
+                    collected = []
+                    used_date = None
+                    for days_back in (1, 2, 3, 0):
+                        d_str = (now_j - datetime.timedelta(days=days_back)).strftime("%Y%m%d")
+                        places = auto_trainer.fetch_active_places(d_str)
+                        if not places:
+                            continue
+                        target_places = places[:6]
+                        got_day = []
+                        with ThreadPoolExecutor(max_workers=3) as ex:
+                            futs = {
+                                ex.submit(auto_trainer._collect_venue_races, d_str, p, set(), ai_weights): p
+                                for p in target_places
+                            }
+                            for fut in as_completed(futs):
+                                try:
+                                    recs = fut.result()
+                                    if recs:
+                                        got_day.extend(recs)
+                                except Exception:
+                                    pass
+                        if got_day:
+                            collected = got_day
+                            used_date = d_str
+                            break
+                    if collected:
+                        live_ranking = auto_trainer.build_venue_ranking(collected, ai_weights)
+                        get_shared_cache()["live_venue_ranking"] = live_ranking
+                        try:
+                            auto_trainer.save_venue_ranking(live_ranking, "venue_ranking.json")
+                        except Exception:
+                            pass
+                        st.success(f"{used_date[4:6]}/{used_date[6:]} の実データ（{len(collected)}R）から全場ランキングを集計しました！")
+                        st.rerun()
+                    else:
+                        st.info("現在は公式サイトのメンテナンス時間帯または終了レース未公開のため取得できませんでした。朝以降にもう一度お試しください。")
+                except Exception as e:
+                    st.error(f"集計エラー：{e}")
         return
 
     latest_d = dates[0]
@@ -1585,18 +1645,18 @@ def set_mode(m: str):
     st.session_state["nav_mode_pills"] = MODE_TO_LABEL.get(m, "レース予想")
 
 
-cur_mode_label = MODE_TO_LABEL.get(st.session_state["active_mode"], "レース予想")
-if st.session_state.get("nav_mode_pills") != cur_mode_label:
-    st.session_state["nav_mode_pills"] = cur_mode_label
+if "nav_mode_pills" not in st.session_state or st.session_state.get("nav_mode_pills") not in LABEL_TO_MODE:
+    st.session_state["nav_mode_pills"] = MODE_TO_LABEL.get(st.session_state["active_mode"], "レース予想")
 
 picked_nav = pick_chips(
     "メニュー",
     list(MODE_TO_LABEL.values()),
-    cur_mode_label,
+    st.session_state["nav_mode_pills"],
     key="nav_mode_pills",
 )
-if LABEL_TO_MODE.get(picked_nav) != st.session_state["active_mode"]:
-    st.session_state["active_mode"] = LABEL_TO_MODE[picked_nav]
+new_mode = LABEL_TO_MODE.get(picked_nav, st.session_state["active_mode"])
+if new_mode != st.session_state["active_mode"]:
+    st.session_state["active_mode"] = new_mode
     st.rerun()
 
 today_jst = datetime.datetime.now(JST).date()
@@ -1739,6 +1799,150 @@ if active_mode == "predict":
     res = st.session_state.get("last_result")
     if not res:
         render_lux_ranking_hero(ai_weights, max_rows=4)
+
+        # ⑦イメージ再現：本物データがある場合のみ「AI推奨レース」カードを直下に表示（ダミーは一切出さない）
+        feat = get_shared_cache().get("featured_race")
+        if feat and feat.get("date_str") == date_str and feat.get("ranked"):
+            f_data = feat["data"]
+            f_ranked = feat["ranked"]
+            f_ev = feat.get("ev_list") or []
+            f_odds = feat.get("odds_map") or {}
+            f_danger = feat.get("danger") or {}
+            f_title = f"{feat['place']} {feat['race']}R"
+            f_sub_parts = []
+            if f_data.get("race_title"):
+                f_sub_parts.append(str(f_data["race_title"])[:16])
+            if f_data.get("deadline"):
+                f_sub_parts.append(f"{f_data['deadline']}締切")
+            f_sub = " | ".join(f_sub_parts) if f_sub_parts else f"{date_str[4:6]}/{date_str[6:]} 開催"
+            f_top_p = feat.get("top_prob", 0.0)
+            if f_danger.get("level") == "RED":
+                f_pill, f_pcls = "CAUTION · 見送り寄り", "lux-conf-pill lux-conf-pill-red"
+            elif f_ev and f_top_p >= 0.55:
+                f_pill, f_pcls = "AI CONFIDENCE: S", "lux-conf-pill"
+            elif f_ev:
+                f_pill, f_pcls = "AI CONFIDENCE: A", "lux-conf-pill"
+            else:
+                f_pill, f_pcls = "AI CONFIDENCE: B", "lux-conf-pill lux-conf-pill-skip"
+
+            f_by_boat = {r["boat"]: r for r in f_ranked}
+            f_grid = []
+            for b_no in range(1, 7):
+                rb = f_by_boat.get(b_no)
+                if rb:
+                    sname = (rb["name"].split()[0] if rb["name"].split() else rb["name"])[:5]
+                    f_grid.append(
+                        f'<div class="lux-6cell">'
+                        f'<span class="b-num b{b_no}" style="width:20px;height:20px;font-size:11px;border-radius:5px;">{b_no}</span>'
+                        f'<span class="lux-6name">{sname}</span>'
+                        f'</div>'
+                    )
+            f_focus = []
+            f_roles = ["本命", "対抗", "穴推奨", "押さえ"]
+            if f_ev:
+                for idx_e, item in enumerate(f_ev[:4]):
+                    b1, b2, b3 = item["combo"].split("-")
+                    f_focus.append(
+                        f'<div class="lux-focus-row">'
+                        f'<span style="display:inline-flex;align-items:center;gap:4px;">'
+                        f'<span class="b-num b{b1}" style="width:20px;height:20px;font-size:11px;">{b1}</span>'
+                        f'<span style="color:#8A7F6D;font-weight:900;">-</span>'
+                        f'<span class="b-num b{b2}" style="width:20px;height:20px;font-size:11px;">{b2}</span>'
+                        f'<span style="color:#8A7F6D;font-weight:900;">-</span>'
+                        f'<span class="b-num b{b3}" style="width:20px;height:20px;font-size:11px;">{b3}</span>'
+                        f'</span>'
+                        f'<span><span class="lux-focus-odd">{item["odds"]:.1f}倍</span>'
+                        f'<span class="lux-focus-role">（{f_roles[min(idx_e, 3)]}）</span></span>'
+                        f'</div>'
+                    )
+            else:
+                f_top3 = [r["boat"] for r in f_ranked[:4]]
+                if len(f_top3) >= 4:
+                    for idx_c, c_str in enumerate([
+                        f"{f_top3[0]}-{f_top3[1]}-{f_top3[2]}",
+                        f"{f_top3[0]}-{f_top3[1]}-{f_top3[3]}",
+                        f"{f_top3[0]}-{f_top3[2]}-{f_top3[1]}",
+                        f"{f_top3[1]}-{f_top3[0]}-{f_top3[2]}",
+                    ]):
+                        b1, b2, b3 = c_str.split("-")
+                        odd_v = f_odds.get(c_str, 0.0)
+                        odd_txt = f"{odd_v:.1f}倍" if odd_v > 0 else "オッズ集計前"
+                        f_focus.append(
+                            f'<div class="lux-focus-row">'
+                            f'<span style="display:inline-flex;align-items:center;gap:4px;">'
+                            f'<span class="b-num b{b1}" style="width:20px;height:20px;font-size:11px;">{b1}</span>'
+                            f'<span style="color:#8A7F6D;font-weight:900;">-</span>'
+                            f'<span class="b-num b{b2}" style="width:20px;height:20px;font-size:11px;">{b2}</span>'
+                            f'<span style="color:#8A7F6D;font-weight:900;">-</span>'
+                            f'<span class="b-num b{b3}" style="width:20px;height:20px;font-size:11px;">{b3}</span>'
+                            f'</span>'
+                            f'<span><span class="lux-focus-odd">{odd_txt}</span>'
+                            f'<span class="lux-focus-role">（{f_roles[idx_c]}）</span></span>'
+                            f'</div>'
+                        )
+            f_focus_html = (
+                f'<div class="lux-focus-box">'
+                f'<div class="lux-focus-head"><span class="lux-focus-title">AI推奨 3連単 フォーカス</span><span class="lux-focus-tag">3連単</span></div>'
+                f'{"".join(f_focus)}</div>'
+            ) if f_focus else ""
+            f_note = f"展開予想：{f_ranked[0]['boat']}号艇（{f_ranked[0]['name'].split()[0]}）軸。対抗{f_ranked[1]['boat']}号艇。" if len(f_ranked) >= 2 else ""
+            st.markdown(
+                f'<div class="lux-race-card">'
+                f'<div class="lux-race-top">'
+                f'<div><div class="lux-race-title">AI推奨レース · {f_title}</div><div class="lux-race-sub">{f_sub}</div></div>'
+                f'<span class="{f_pcls}">{f_pill}</span>'
+                f'</div>'
+                f'<div class="lux-6grid">{"".join(f_grid)}</div>'
+                f'{f_focus_html}'
+                f'<div style="margin-top:9px;padding:7px 10px;background:#F7F3EA;border-radius:10px;font-size:11.5px;color:#5A5347;font-weight:700;">{f_note}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+            if st.button(f"{f_title} の詳細分析を開く", use_container_width=True, key="btn_open_featured_race"):
+                st.session_state["selected_place"] = feat["place"]
+                st.session_state["race_no"] = feat["race"]
+                st.session_state["last_result"] = feat
+                st.rerun()
+        else:
+            if st.button(f"{place} の本日AI推奨レースを自動ピックアップ（本物データ）", use_container_width=True, key="btn_pick_featured_race"):
+                jcd_f = boat_ai.PLACES[place]
+                with st.spinner(f"{place} の本日レースから本物の期待値TOPレースを探しています..."):
+                    best_feat = None
+                    best_score = -1.0
+                    for r_try in range(1, 13):
+                        try:
+                            d_try = copy.deepcopy(cached_parse_racelist(date_str, jcd_f, r_try))
+                            d_try["place"] = place
+                            b_try = cached_parse_beforeinfo(date_str, jcd_f, r_try, bust=get_shared_cache()["bust_counter"])
+                            d_try = boat_ai.merge_beforeinfo(d_try, b_try)
+                            o_try = cached_parse_odds3t(date_str, jcd_f, r_try, bust=get_shared_cache()["bust_counter"])
+                            rk_try, nt_try = boat_ai.score_race(d_try, weights=ai_weights)
+                            ev_try = boat_ai.find_value_bets(rk_try, o_try, min_ev=1.10, min_prob=0.012, top_n=8)
+                            dg_try = evaluate_danger_sensor(d_try, rk_try, ev_try, o_try)
+                            sc_val = (ev_try[0]["ev"] * 100.0 if ev_try else rk_try[0]["win_prob"] * 50.0) - (40.0 if dg_try["level"] == "RED" else 0.0)
+                            if sc_val > best_score:
+                                best_score = sc_val
+                                best_feat = {
+                                    "date_str": date_str, "place": place, "race": r_try,
+                                    "data": d_try, "ranked": rk_try, "notes": nt_try,
+                                    "top_prob": rk_try[0]["win_prob"] if rk_try else 0.0,
+                                    "ev_list": ev_try, "odds_map": o_try,
+                                    "distortion": analyze_odds_distortion(rk_try, o_try),
+                                    "danger": dg_try,
+                                    "odds_move": {"has_prev": False, "drops": [], "rises": [], "diff_map": {}},
+                                    "orig_exhibit": {}, "use_ai": False, "ai_report": "",
+                                    "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
+                                }
+                            if ev_try and dg_try["level"] != "RED" and rk_try[0]["win_prob"] >= 0.45:
+                                break
+                        except Exception:
+                            continue
+                    if best_feat:
+                        get_shared_cache()["featured_race"] = best_feat
+                        _save_predict_cache(f"{date_str}_{place}_{best_feat['race']}", best_feat)
+                        st.rerun()
+                    else:
+                        st.info(f"{date_str[4:6]}/{date_str[6:]} の {place} は開催データ公開前（または非開催）のため取得できませんでした。")
     else:
         data = res["data"]
         ranked = res["ranked"]

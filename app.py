@@ -33,12 +33,16 @@ if "active_mode" not in st.session_state:
     st.session_state["active_mode"] = "predict"
 if "selected_place" not in st.session_state:
     st.session_state["selected_place"] = "大村"
+if "scan_selected_place" not in st.session_state:
+    st.session_state["scan_selected_place"] = "大村"
 if "bt_selected_place" not in st.session_state:
     st.session_state["bt_selected_place"] = "大村"
 if "race_no" not in st.session_state:
     st.session_state["race_no"] = 1
 if "budget_yen" not in st.session_state:
     st.session_state["budget_yen"] = 1000
+if "odds_snapshots" not in st.session_state:
+    st.session_state["odds_snapshots"] = {}
 
 place_names = list(boat_ai.PLACES.keys())
 code_to_place = {code: name for name, code in boat_ai.PLACES.items()}
@@ -87,7 +91,7 @@ html, body, [class*="css"] {
     justify-content: space-between;
     padding: 2px 2px 11px 2px;
     border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-    margin-bottom: 12px;
+    margin-bottom: 11px;
 }
 .brand-title {
     font-size: 21px;
@@ -111,7 +115,7 @@ html, body, [class*="css"] {
     border-radius: 11px;
     font-weight: 800;
     font-size: 13.5px;
-    min-height: 42px;
+    min-height: 41px;
     background-color: #161F33;
     color: #E2E8F0;
     border: 1px solid rgba(148, 163, 184, 0.28);
@@ -134,7 +138,6 @@ html, body, [class*="css"] {
     color: #06131F;
 }
 
-/* リンクボタン（テレボート用） */
 .stLinkButton > a {
     border-radius: 11px !important;
     font-weight: 800 !important;
@@ -143,7 +146,6 @@ html, body, [class*="css"] {
     color: #5EEAD4 !important;
 }
 
-/* セレクト＆日付入力 */
 div[data-baseweb="select"] > div,
 div[data-baseweb="input"] > div {
     background-color: #161F33 !important;
@@ -152,7 +154,6 @@ div[data-baseweb="input"] > div {
     border-radius: 10px !important;
 }
 
-/* 見出し */
 .panel-label {
     font-size: 12px;
     font-weight: 800;
@@ -162,11 +163,7 @@ div[data-baseweb="input"] > div {
     align-items: center;
     justify-content: space-between;
 }
-.panel-sub {
-    font-size: 11px;
-    color: #94A3B8;
-    font-weight: 600;
-}
+.panel-sub { font-size: 11px; color: #94A3B8; font-weight: 600; }
 .sec-label {
     font-size: 12px;
     font-weight: 800;
@@ -176,13 +173,8 @@ div[data-baseweb="input"] > div {
     align-items: center;
     justify-content: space-between;
 }
-.sec-sub {
-    font-size: 11px;
-    color: #94A3B8;
-    font-weight: 600;
-}
+.sec-sub { font-size: 11px; color: #94A3B8; font-weight: 600; }
 
-/* タブ */
 .stTabs [data-baseweb="tab-list"] {
     gap: 6px;
     background: #111827;
@@ -205,7 +197,7 @@ div[data-baseweb="input"] > div {
 }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
-/* レースヘッダー＆自信度バナー */
+/* レースヘッダー */
 .race-hero {
     background: linear-gradient(180deg, #17223B 0%, #111827 100%);
     border: 1px solid rgba(148, 163, 184, 0.24);
@@ -214,97 +206,106 @@ div[data-baseweb="input"] > div {
     margin: 12px 0 10px 0;
 }
 .race-hero-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
-.race-hero-name {
-    font-size: 21px;
-    font-weight: 900;
-    color: #FFFFFF;
-}
-.race-hero-date {
-    font-size: 12px;
-    color: #94A3B8;
-    font-weight: 700;
-}
-.race-hero-sub {
-    font-size: 12px;
-    color: #94A3B8;
-    margin-top: 2px;
-}
-.chip-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 9px;
-}
+.race-hero-name { font-size: 21px; font-weight: 900; color: #FFFFFF; }
+.race-hero-date { font-size: 12px; color: #94A3B8; font-weight: 700; }
+.race-hero-sub { font-size: 12px; color: #94A3B8; margin-top: 2px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .info-chip {
-    font-size: 11px;
-    font-weight: 700;
-    padding: 3px 9px;
-    border-radius: 6px;
-    background: rgba(148, 163, 184, 0.14);
-    color: #E2E8F0;
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 6px;
+    background: rgba(148, 163, 184, 0.14); color: #E2E8F0;
     border: 1px solid rgba(148, 163, 184, 0.22);
 }
 .info-chip-ok {
-    background: rgba(0, 229, 195, 0.15);
-    color: #5EEAD4;
+    background: rgba(0, 229, 195, 0.15); color: #5EEAD4;
     border-color: rgba(0, 229, 195, 0.4);
 }
 .info-chip-warn {
-    background: rgba(245, 158, 11, 0.18);
-    color: #FDE68A;
+    background: rgba(245, 158, 11, 0.18); color: #FDE68A;
     border-color: rgba(245, 158, 11, 0.4);
 }
 .info-chip-boost {
-    background: rgba(56, 189, 248, 0.18);
-    color: #BAE6FD;
+    background: rgba(56, 189, 248, 0.18); color: #BAE6FD;
     border-color: rgba(56, 189, 248, 0.4);
 }
 
-/* ウィンチケット風 自信度＆結論カード */
+/* 絶対見送りセンサー（信号機バナー） */
+.danger-banner {
+    border-radius: 13px;
+    padding: 12px 15px;
+    margin-bottom: 10px;
+}
+.danger-red {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, #1C131C 75%);
+    border: 1.5px solid rgba(239, 68, 68, 0.65);
+}
+.danger-yellow {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, #1B1B15 75%);
+    border: 1.5px solid rgba(245, 158, 11, 0.55);
+}
+.danger-green {
+    background: linear-gradient(135deg, rgba(0, 229, 195, 0.13) 0%, #122126 75%);
+    border: 1px solid rgba(0, 229, 195, 0.4);
+}
+.danger-title { font-size: 14px; font-weight: 900; margin-bottom: 4px; }
+.danger-red .danger-title { color: #FCA5A5; }
+.danger-yellow .danger-title { color: #FDE68A; }
+.danger-green .danger-title { color: #5EEAD4; }
+.danger-desc { font-size: 12.5px; color: #E2E8F0; line-height: 1.55; }
+.danger-reasons { font-size: 11.5px; color: #CBD5E1; margin-top: 5px; line-height: 1.6; }
+
+/* 直前オッズ急落レーダー */
+.radar-box {
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.16) 0%, #141D30 75%);
+    border: 1.5px solid rgba(249, 115, 22, 0.55);
+    border-radius: 13px;
+    padding: 12px 15px;
+    margin: 10px 0 12px 0;
+}
+.radar-title { font-size: 13.5px; font-weight: 900; color: #FDBA74; margin-bottom: 6px; }
+.radar-item {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; padding: 5px 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.radar-item:first-of-type { border-top: none; }
+.drop-badge {
+    display: inline-block; font-size: 10.5px; font-weight: 900;
+    padding: 2px 7px; border-radius: 5px; margin-left: 5px;
+    background: rgba(249, 115, 22, 0.25); color: #FDBA74;
+}
+.rise-badge {
+    display: inline-block; font-size: 10.5px; font-weight: 900;
+    padding: 2px 7px; border-radius: 5px; margin-left: 5px;
+    background: rgba(56, 189, 248, 0.2); color: #BAE6FD;
+}
+
+/* 自信度＆結論カード */
 .wt-verdict {
     background: linear-gradient(135deg, #142638 0%, #111827 75%);
     border: 1.5px solid rgba(0, 229, 195, 0.45);
     border-radius: 14px;
     padding: 14px 16px;
-    margin-bottom: 12px;
-}
-.wt-verdict-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
     margin-bottom: 10px;
 }
+.wt-verdict-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 10px;
+}
 .conf-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 900;
-    padding: 4px 11px;
-    border-radius: 8px;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 13px; font-weight: 900; padding: 4px 11px; border-radius: 8px;
 }
 .conf-s { background: linear-gradient(135deg, #F59E0B, #EF4444); color: #FFFFFF; }
 .conf-a { background: #00E5C3; color: #06131F; }
 .conf-b { background: #38BDF8; color: #06131F; }
 .conf-skip { background: rgba(148, 163, 184, 0.25); color: #E2E8F0; }
-.conf-reason {
-    font-size: 12px;
-    color: #CBD5E1;
-    font-weight: 600;
-}
+.conf-red { background: #EF4444; color: #FFFFFF; }
+.conf-reason { font-size: 12px; color: #CBD5E1; font-weight: 600; text-align: right; }
 .wt-grid-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 7px 0;
-    border-top: 1px solid rgba(148, 163, 184, 0.14);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 0; border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
 .wt-lbl { font-size: 12px; font-weight: 700; color: #94A3B8; }
 .wt-val { font-size: 14px; font-weight: 800; color: #FFFFFF; text-align: right; }
@@ -326,7 +327,7 @@ div[data-baseweb="input"] > div {
     font-size: 16px; font-weight: 900; flex-shrink: 0;
 }
 
-/* 出走表カード（ウィンチケット風コンパクト） */
+/* 出走表カード */
 .wt-racer {
     background: #141D30;
     border: 1px solid rgba(148, 163, 184, 0.2);
@@ -338,18 +339,8 @@ div[data-baseweb="input"] > div {
     border-color: rgba(255, 59, 107, 0.55);
     background: linear-gradient(135deg, rgba(255, 59, 107, 0.09) 0%, #141D30 65%);
 }
-.wt-racer-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-.wt-racer-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
+.wt-racer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wt-racer-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .racer-name {
     font-size: 15px; font-weight: 800; color: #FFFFFF;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -360,6 +351,7 @@ div[data-baseweb="input"] > div {
     vertical-align: middle;
 }
 .class-a1 { background: rgba(245, 158, 11, 0.24); color: #FDE68A; }
+.wt-kg { font-size: 10.5px; color: #94A3B8; font-weight: 700; margin-left: 5px; }
 .boost-dot { font-size: 10.5px; font-weight: 800; color: #38BDF8; margin-left: 4px; }
 .prob-val { font-size: 18px; font-weight: 900; color: #FFFFFF; line-height: 1.05; }
 .score-sub { font-size: 11px; color: #94A3B8; font-weight: 600; }
@@ -409,9 +401,7 @@ div[data-baseweb="input"] > div {
     background: linear-gradient(135deg, rgba(239, 68, 68, 0.13) 0%, #141D30 75%);
     border: 1px solid rgba(239, 68, 68, 0.42);
 }
-.bet-row-main {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-}
+.bet-row-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bet-row-alloc {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     margin-top: 8px; padding-top: 7px;
@@ -419,12 +409,8 @@ div[data-baseweb="input"] > div {
     font-size: 12.5px;
 }
 .stake-pill {
-    background: #00E5C3;
-    color: #06131F;
-    font-weight: 900;
-    padding: 2px 10px;
-    border-radius: 6px;
-    font-size: 13px;
+    background: #00E5C3; color: #06131F; font-weight: 900;
+    padding: 2px 10px; border-radius: 6px; font-size: 13px;
 }
 .payout-ok { color: #5EEAD4; font-weight: 800; }
 .payout-ng { color: #FCA5A5; font-weight: 800; }
@@ -444,26 +430,36 @@ div[data-baseweb="input"] > div {
     background: rgba(0, 229, 195, 0.18); color: #5EEAD4;
 }
 
-/* カンペボックス */
-.kanpe-box {
-    background: #0F172A;
-    border: 1px solid rgba(148, 163, 184, 0.24);
-    border-radius: 10px;
-    padding: 10px 13px;
-    margin: 8px 0 10px 0;
-    font-size: 13px;
-    color: #F8FAFC;
-    line-height: 1.7;
+/* スキャナーカード */
+.scan-card {
+    background: #141D30;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 13px;
+    padding: 12px 14px;
+    margin-bottom: 6px;
 }
+.scan-card-hot {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, #141D30 75%);
+    border: 1.5px solid rgba(245, 158, 11, 0.55);
+}
+.scan-card-red {
+    opacity: 0.72;
+    border-color: rgba(239, 68, 68, 0.35);
+}
+.scan-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 6px;
+}
+.scan-meta { font-size: 12px; color: #CBD5E1; line-height: 1.6; }
 
-/* バックテストカード */
-.bt-summary-grid {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0 14px 0;
+/* カンペ＆ガイド */
+.kanpe-box {
+    background: #0F172A; border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 10px; padding: 10px 13px; margin: 8px 0 10px 0;
+    font-size: 13px; color: #F8FAFC; line-height: 1.7;
 }
-.bt-sum-card {
-    background: #141D30; border: 1px solid rgba(148, 163, 184, 0.26);
-    border-radius: 14px; padding: 13px 14px;
-}
+.bt-summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0 14px 0; }
+.bt-sum-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.26); border-radius: 14px; padding: 13px 14px; }
 .bt-sum-card-ev { border-color: rgba(245, 158, 11, 0.52); }
 .bt-sum-title { font-size: 12px; font-weight: 800; color: #CBD5E1; margin-bottom: 5px; }
 .bt-sum-roi { font-size: 25px; font-weight: 900; line-height: 1.1; }
@@ -472,21 +468,12 @@ div[data-baseweb="input"] > div {
 .bt-flat { color: #F8FAFC; }
 .bt-sum-meta { font-size: 12px; color: #E2E8F0; margin-top: 7px; line-height: 1.6; }
 
-.bt-race-card {
-    background: #141D30; border: 1px solid rgba(148, 163, 184, 0.2);
-    border-radius: 12px; padding: 11px 13px; margin-bottom: 8px;
-}
-.bt-race-card-hit {
-    border-color: rgba(0, 229, 195, 0.55);
-    background: linear-gradient(135deg, rgba(0, 229, 195, 0.1) 0%, #141D30 70%);
-}
+.bt-race-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; }
+.bt-race-card-hit { border-color: rgba(0, 229, 195, 0.55); background: linear-gradient(135deg, rgba(0, 229, 195, 0.1) 0%, #141D30 70%); }
 .bt-race-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
 .bt-race-no { font-size: 15.5px; font-weight: 900; color: #FFFFFF; min-width: 34px; }
 .bt-payout { font-size: 14.5px; font-weight: 900; color: #FCD34D; }
-.bt-strat-row {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
-    font-size: 12px; padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, 0.14); margin-top: 6px;
-}
+.bt-strat-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 12px; padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, 0.14); margin-top: 6px; }
 .bt-pill { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
 .bt-pill-hit { background: rgba(0, 229, 195, 0.22); color: #5EEAD4; }
 .bt-pill-miss { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
@@ -494,44 +481,15 @@ div[data-baseweb="input"] > div {
 .bt-combos { font-size: 12px; color: #CBD5E1; margin-top: 3px; word-break: break-word; }
 .bt-hit-comb { color: #5EEAD4; font-weight: 900; text-decoration: underline; }
 
-.learn-box {
-    background: linear-gradient(135deg, rgba(0, 229, 195, 0.14) 0%, #141D30 70%);
-    border: 1px solid rgba(0, 229, 195, 0.45);
-    border-radius: 14px; padding: 13px 15px; margin: 12px 0 10px 0;
-}
+.learn-box { background: linear-gradient(135deg, rgba(0, 229, 195, 0.14) 0%, #141D30 70%); border: 1px solid rgba(0, 229, 195, 0.45); border-radius: 14px; padding: 13px 15px; margin: 12px 0 10px 0; }
 .learn-title { font-size: 14px; font-weight: 800; color: #5EEAD4; margin-bottom: 5px; }
 .learn-text { font-size: 12.5px; color: #E2E8F0; line-height: 1.65; }
-
-.note-box {
-    background: rgba(56, 189, 248, 0.08);
-    border-left: 3.5px solid #00E5C3;
-    border-radius: 0 10px 10px 0;
-    padding: 10px 13px;
-    margin-bottom: 12px;
-    font-size: 12.5px;
-    color: #E2E8F0;
-    line-height: 1.65;
-}
-.guide-card {
-    background: #141D30;
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    border-radius: 14px;
-    padding: 15px 17px;
-    margin-top: 14px;
-}
+.note-box { background: rgba(56, 189, 248, 0.08); border-left: 3.5px solid #00E5C3; border-radius: 0 10px 10px 0; padding: 10px 13px; margin-bottom: 12px; font-size: 12.5px; color: #E2E8F0; line-height: 1.65; }
+.guide-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 14px; padding: 15px 17px; margin-top: 14px; }
 .guide-title { font-size: 14px; font-weight: 800; color: #FFFFFF; margin-bottom: 8px; }
 .guide-step { font-size: 13px; color: #CBD5E1; line-height: 1.75; }
 .guide-step b { color: #00E5C3; }
-.empty-box {
-    background: #141D30;
-    border: 1px dashed rgba(148, 163, 184, 0.32);
-    border-radius: 12px;
-    padding: 16px;
-    text-align: center;
-    font-size: 12.5px;
-    color: #CBD5E1;
-    line-height: 1.65;
-}
+.empty-box { background: #141D30; border: 1px dashed rgba(148, 163, 184, 0.32); border-radius: 12px; padding: 16px; text-align: center; font-size: 12.5px; color: #CBD5E1; line-height: 1.65; }
 </style>
 """,
     unsafe_allow_html=True,
@@ -539,11 +497,10 @@ div[data-baseweb="input"] > div {
 
 
 # ============================================================
-# 便利関数（当日開催場取得・自動資金配分・自信度・カンペ）
+# コア便利関数（開催場取得・見送りセンサー・オッズ急落レーダー・資金配分）
 # ============================================================
 @st.cache_data(ttl=600, show_spinner=False)
 def fetch_active_places(date_str: str) -> list:
-    """公式サイトから指定日に開催中の場一覧を自動取得（10分キャッシュ）"""
     url = f"https://boatrace.jp/owpc/pc/race/index?hd={date_str}"
     found = []
     try:
@@ -561,7 +518,6 @@ def fetch_active_places(date_str: str) -> list:
 
 
 def pick_chips(label: str, options: list, current_val, key: str, fmt_fn=None):
-    """スマホでも綺麗に折り返すワンタップボタン（st.pills対応＋自動フォールバック）"""
     if hasattr(st, "pills"):
         default_val = current_val if current_val in options else options[0]
         picked = st.pills(
@@ -574,7 +530,6 @@ def pick_chips(label: str, options: list, current_val, key: str, fmt_fn=None):
             label_visibility="collapsed",
         )
         return picked if picked is not None else default_val
-    # 古いStreamlit向けフォールバック
     idx = options.index(current_val) if current_val in options else 0
     return st.selectbox(
         label,
@@ -586,7 +541,139 @@ def pick_chips(label: str, options: list, current_val, key: str, fmt_fn=None):
     )
 
 
-def compute_confidence(ranked: list, ev_list: list, odds_map: dict) -> dict:
+def evaluate_danger_sensor(data: dict, ranked: list, ev_list: list, odds_map: dict) -> dict:
+    """絶対見送り（ケン）センサー：荒れ・運ゲー要素を赤/黄/青で判定"""
+    boats = data.get("boats", [])
+    wm = boat_ai.extract_weather_metrics(data.get("weather", {}))
+    wind_speed = wm["wind_speed"]
+    wave_height = wm["wave_height"]
+
+    points = 0
+    reasons = []
+
+    if wind_speed >= 6.0:
+        points += 3
+        reasons.append(f"強風（風速 {wind_speed:.0f}m）で展開が荒れやすい")
+    elif wind_speed >= 5.0:
+        points += 1
+        reasons.append(f"やや強風（風速 {wind_speed:.0f}m）")
+
+    if wave_height >= 6.0:
+        points += 3
+        reasons.append(f"高波（波高 {wave_height:.0f}cm）の難水面")
+
+    a1_cnt = sum(1 for b in boats if b.get("class") == "A1")
+    b_cnt = sum(1 for b in boats if b.get("class") in ("B1", "B2"))
+    if a1_cnt == 0 and b_cnt >= 5:
+        points += 2
+        reasons.append("A1不在のB級戦（実力差が少なく運ゲーになりやすい）")
+
+    f_boats = [b["boat"] for b in boats if "F1" in str(b.get("F", "")) or "F2" in str(b.get("F", ""))]
+    f2_in = any("F2" in str(b.get("F", "")) and (b.get("st_course") or b["boat"]) == 1 for b in boats)
+    if f2_in:
+        points += 3
+        reasons.append("イン艇がF2持ち（スタート遅れの大波乱リスク）")
+    elif len(f_boats) >= 3:
+        points += 2
+        reasons.append(f"F持ちが{len(f_boats)}艇もおりスタートが不安定")
+
+    if len(ranked) >= 2:
+        p1 = ranked[0]["win_prob"]
+        p2 = ranked[1]["win_prob"]
+        if p1 < 0.28 and (p1 - p2) < 0.05:
+            points += 2
+            reasons.append("1着候補が完全に横並びの大混戦")
+
+    if odds_map and not ev_list:
+        points += 2
+        reasons.append("期待値1.1超えのお宝買い目がゼロ")
+
+    if points >= 5:
+        return {
+            "level": "RED",
+            "cls": "danger-red",
+            "icon": "🛑 赤信号",
+            "title": "🛑 絶対見送りセンサー発動（ここは触らないで！）",
+            "desc": "荒れ・運ゲー要素が重なっています。無理に買わず次のレースへ行くのが一番お金が残ります。",
+            "reasons": reasons,
+            "points": points,
+        }
+    if points >= 3:
+        return {
+            "level": "YELLOW",
+            "cls": "danger-yellow",
+            "icon": "⚠️ 黄信号",
+            "title": "⚠️ 荒れ注意報（小額 or 慎重に）",
+            "desc": "波乱リスクがやや高めです。買うなら予算を控えめにして、お宝目だけを狙うのが安全です。",
+            "reasons": reasons,
+            "points": points,
+        }
+    return {
+        "level": "GREEN",
+        "cls": "danger-green",
+        "icon": "✅ 青信号",
+        "title": "✅ 勝負OKコンディション（青信号）",
+        "desc": "大きな運ゲー要因はありません。AIの期待値どおりに勝負しやすいレースです。",
+        "reasons": reasons,
+        "points": points,
+    }
+
+
+def analyze_odds_movement(race_key: str, current_odds: dict) -> dict:
+    """初回取得時と最新オッズを比べて『直前の急売れ（オッズ急落）』を検知"""
+    now_hm = datetime.datetime.now(JST).strftime("%H:%M")
+    snaps = st.session_state["odds_snapshots"]
+
+    if not current_odds:
+        return {"has_prev": False, "prev_time": "", "curr_time": now_hm, "drops": [], "rises": [], "diff_map": {}}
+
+    if race_key not in snaps:
+        snaps[race_key] = {"time": now_hm, "odds": dict(current_odds)}
+        return {"has_prev": False, "prev_time": now_hm, "curr_time": now_hm, "drops": [], "rises": [], "diff_map": {}}
+
+    prev_snap = snaps[race_key]
+    prev_odds = prev_snap.get("odds", {})
+    prev_time = prev_snap.get("time", "")
+
+    drops = []
+    rises = []
+    diff_map = {}
+
+    for comb, new_o in current_odds.items():
+        old_o = prev_odds.get(comb)
+        if not old_o or old_o <= 0 or not new_o or new_o <= 0:
+            continue
+        pct = (new_o - old_o) / old_o * 100.0
+        delta = new_o - old_o
+        tag = ""
+        if pct <= -12.0 and (old_o - new_o) >= 0.5:
+            tag = "drop"
+            drops.append({"comb": comb, "old": old_o, "new": new_o, "pct": pct})
+        elif pct >= 20.0 and (new_o - old_o) >= 1.0:
+            tag = "rise"
+            rises.append({"comb": comb, "old": old_o, "new": new_o, "pct": pct})
+        diff_map[comb] = {"old": old_o, "new": new_o, "pct": pct, "delta": delta, "tag": tag}
+
+    drops.sort(key=lambda x: x["pct"])
+    rises.sort(key=lambda x: x["pct"], reverse=True)
+
+    return {
+        "has_prev": True,
+        "prev_time": prev_time,
+        "curr_time": now_hm,
+        "drops": drops[:5],
+        "rises": rises[:3],
+        "diff_map": diff_map,
+    }
+
+
+def compute_confidence(ranked: list, ev_list: list, odds_map: dict, danger: dict = None) -> dict:
+    if danger and danger.get("level") == "RED":
+        return {
+            "grade": "見送り（赤）",
+            "cls": "conf-red",
+            "reason": "絶対見送りセンサー発動・ケン推奨",
+        }
     if not odds_map:
         return {
             "grade": "暫定",
@@ -621,7 +708,6 @@ def compute_confidence(ranked: list, ev_list: list, odds_map: dict) -> dict:
 
 
 def allocate_budget(items: list, budget: int, mode: str = "even_return") -> dict:
-    """ウィンチケット風の自動・資金配分（100円単位・トリガミ防止）"""
     valid = [it for it in items if it.get("odd") and it["odd"] > 0]
     if not valid:
         return {"rows": [], "total_cost": 0, "min_payout": 0, "max_payout": 0, "torigami": 0, "trimmed": False}
@@ -639,7 +725,6 @@ def allocate_budget(items: list, budget: int, mode: str = "even_return") -> dict
     rem_units = units - n
 
     if mode == "even_return":
-        # いちばん払戻が少ない買い目に100円ずつ上乗せしてトリガミを防ぐ
         for _ in range(rem_units):
             min_idx = min(
                 range(n),
@@ -647,7 +732,6 @@ def allocate_budget(items: list, budget: int, mode: str = "even_return") -> dict
             )
             stakes[min_idx] += 100
     else:
-        # 均等買い
         base_extra = (rem_units // n) * 100
         leftover = rem_units % n
         for i in range(n):
@@ -683,7 +767,6 @@ def allocate_budget(items: list, budget: int, mode: str = "even_return") -> dict
 
 
 def format_formation_lines(combos: list) -> list:
-    """買い目をテレボートに打ち込みやすい短縮表記にまとめる"""
     grouped = defaultdict(list)
     order = []
     for b1, b2, b3 in combos:
@@ -749,7 +832,7 @@ if APP_PASSWORD:
 
 ai_weights = st.session_state["ai_weights"]
 trained_n = ai_weights.get("trained_races", 0)
-brain_tag = f"学習済 {trained_n}R" if trained_n > 0 else "気象・歪み・自動配分"
+brain_tag = f"PRO · 学習済 {trained_n}R" if trained_n > 0 else "PRO · 水質・急落・宝探し"
 
 # ブランドヘッダー
 st.markdown(
@@ -761,13 +844,13 @@ st.markdown(
 )
 
 
-# 3つのメインナビボタン
+# 2×2 コンパクトナビ（スマホでも崩れず押しやすい）
 def set_mode(m: str):
     st.session_state["active_mode"] = m
 
 
-nav1, nav2, nav3 = st.columns(3)
-with nav1:
+n_r1c1, n_r1c2 = st.columns(2)
+with n_r1c1:
     st.button(
         "🎯 レース予想",
         on_click=set_mode,
@@ -775,7 +858,17 @@ with nav1:
         type="primary" if st.session_state["active_mode"] == "predict" else "secondary",
         use_container_width=True,
     )
-with nav2:
+with n_r1c2:
+    st.button(
+        "🔍 お宝探し",
+        on_click=set_mode,
+        args=("scanner",),
+        type="primary" if st.session_state["active_mode"] == "scanner" else "secondary",
+        use_container_width=True,
+    )
+
+n_r2c1, n_r2c2 = st.columns(2)
+with n_r2c1:
     st.button(
         "📊 答え合わせ",
         on_click=set_mode,
@@ -783,7 +876,7 @@ with nav2:
         type="primary" if st.session_state["active_mode"] == "backtest" else "secondary",
         use_container_width=True,
     )
-with nav3:
+with n_r2c2:
     st.button(
         "🧠 AI脳みそ",
         on_click=set_mode,
@@ -797,7 +890,7 @@ active_mode = st.session_state["active_mode"]
 
 
 # ============================================================
-# モード1：🎯 レース予想（ウィンチケット風スマホUI）
+# モード1：🎯 レース予想（見送りセンサー＋オッズ急落レーダー＋資金配分）
 # ============================================================
 if active_mode == "predict":
     picked_date = st.session_state.get("single_date", today_jst)
@@ -879,7 +972,7 @@ if active_mode == "predict":
 
     if run_btn:
         jcd = boat_ai.PLACES[place]
-        with st.spinner(f"{place} {race}R の出走表・気象・オッズを取得中..."):
+        with st.spinner(f"{place} {race}R の出走表・水質・体重・オッズを取得中..."):
             try:
                 data = boat_ai.parse_racelist(date_str, jcd, race)
                 data["place"] = place
@@ -919,10 +1012,13 @@ if active_mode == "predict":
         distortion = boat_ai.analyze_market_distortion(trifecta_probs, odds_map)
         top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
         ev_list = distortion["ev_picks"]
+        danger = evaluate_danger_sensor(data, ranked, ev_list, odds_map)
+        race_key = f"{date_str}_{place}_{race}"
+        odds_move = analyze_odds_movement(race_key, odds_map)
 
         ai_report = ""
         if use_ai:
-            with st.spinner("Gemini AI が展開と勝負度を推理中..."):
+            with st.spinner("Gemini AI が水質・体重・壁の厚さ・展開を推理中..."):
                 prompt = gemini_analyst.build_prompt(
                     data, ranked, notes, top_prob, ev_list, odds_map, boaters_labels, distortion, ai_weights
                 )
@@ -938,6 +1034,8 @@ if active_mode == "predict":
             "top_prob": top_prob,
             "ev_list": ev_list,
             "distortion": distortion,
+            "danger": danger,
+            "odds_move": odds_move,
             "odds_map": odds_map,
             "boaters": boaters_labels,
             "use_ai": use_ai,
@@ -948,10 +1046,10 @@ if active_mode == "predict":
     if not res:
         st.markdown(
             '<div class="guide-card">'
-            '<div class="guide-title">⚡ かんたん使い方（最短3タップ）</div>'
-            '<div class="guide-step"><b>1.</b> 上の「開催中の場」から好きな場をタップ</div>'
-            '<div class="guide-step"><b>2.</b> 「1R〜12R」をタップして「予想する」を押すだけ</div>'
-            '<div class="guide-step"><b>3.</b> <b>自信度・予想印（◎○▲）・自動の資金配分</b>がパッと出ます</div>'
+            '<div class="guide-title">⚡ 最強の使い方（3ステップ）</div>'
+            '<div class="guide-step"><b>1.</b> 迷ったらまず上の「🔍 お宝探し」で今日一番おいしいレースを発見</div>'
+            '<div class="guide-step"><b>2.</b> 赤信号（見送りセンサー）が出たらスルーして、青信号だけ狙う</div>'
+            '<div class="guide-step"><b>3.</b> 締切3分前に「🔄 直前オッズ高速再チェック」で急売れサインを確認！</div>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -965,15 +1063,22 @@ if active_mode == "predict":
         detail_map = distortion.get("detail_map", {})
         traps = distortion.get("overbet_traps", [])
         odds_map = res["odds_map"]
+        danger = res.get("danger") or evaluate_danger_sensor(data, ranked, ev_list, odds_map)
+        odds_move = res.get("odds_move", {"has_prev": False, "drops": [], "rises": [], "diff_map": {}})
+        diff_map = odds_move.get("diff_map", {})
         raw_by_boat = {b["boat"]: b for b in data["boats"]}
+        race_key = f"{res['date_str']}_{res['place']}_{res['race']}"
 
-        # 予想印マップ（AI順位 → ◎○▲△☆）
+        # 予想印マップ
         marks_order = ["◎", "○", "▲", "△", "☆", ""]
         boat_to_mark = {r["boat"]: marks_order[min(i, 5)] for i, r in enumerate(ranked)}
         ranked_by_boat = {r["boat"]: (i + 1, r) for i, r in enumerate(ranked)}
 
-        # レースヘッダー＆気象チップ
+        # 水質＆気象チップ
+        profile = boat_ai.PLACE_PROFILES.get(res["place"], {})
         chips = []
+        if profile.get("water"):
+            chips.append(f'<span class="info-chip info-chip-boost">{profile["water"]}</span>')
         if data.get("beforeinfo_updated"):
             chips.append('<span class="info-chip info-chip-ok">直前情報 反映済</span>')
         else:
@@ -998,8 +1103,21 @@ if active_mode == "predict":
             unsafe_allow_html=True,
         )
 
+        # 🛑 絶対見送りセンサー（赤・黄・青信号）
+        d_reasons_html = ""
+        if danger.get("reasons"):
+            d_reasons_html = '<div class="danger-reasons">' + " ／ ".join(f"・{r}" for r in danger["reasons"]) + "</div>"
+        st.markdown(
+            f'<div class="danger-banner {danger["cls"]}">'
+            f'<div class="danger-title">{danger["title"]}</div>'
+            f'<div class="danger-desc">{danger["desc"]}</div>'
+            f'{d_reasons_html}'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
         # ウィンチケット風 自信度＆結論カード
-        conf = compute_confidence(ranked, ev_list, odds_map)
+        conf = compute_confidence(ranked, ev_list, odds_map, danger)
         top1 = ranked[0] if ranked else None
         top2 = ranked[1] if len(ranked) > 1 else None
         honmei_html = (
@@ -1012,11 +1130,13 @@ if active_mode == "predict":
             f'<span>{top2["name"]} ({top2["win_prob"]*100:.1f}%)</span>'
             if top2 else "-"
         )
-        if ev_list:
+        if danger["level"] == "RED":
+            kanpe_txt = "🛑 見送り（ケン）推奨"
+        elif ev_list:
             pick_combos = [c for c, _, _, _ in ev_list[:4]]
             kanpe_txt = " ／ ".join(format_formation_lines(pick_combos))
         elif odds_map:
-            kanpe_txt = "お宝なし → 無理に買わず見送り"
+            kanpe_txt = "お宝なし → 見送り推奨"
         else:
             pick_combos = [c for c, _ in top_prob[:4]]
             kanpe_txt = " ／ ".join(format_formation_lines(pick_combos))
@@ -1043,18 +1163,102 @@ if active_mode == "predict":
             unsafe_allow_html=True,
         )
 
+        # 📡 直前オッズ＆展示だけ高速再チェック（急落レーダー起動）
+        rc_btn1, rc_btn2 = st.columns([3, 1])
+        with rc_btn1:
+            fast_recheck = st.button(
+                "🔄 直前オッズ＆展示を高速再チェック（急売れ検知）",
+                use_container_width=True,
+                key="btn_fast_recheck",
+            )
+        with rc_btn2:
+            reset_snap = st.button(
+                "基準更新",
+                use_container_width=True,
+                key="btn_reset_snap",
+                help="今のオッズを比較の基準にリセットします",
+            )
+
+        if reset_snap and odds_map:
+            st.session_state["odds_snapshots"][race_key] = {
+                "time": datetime.datetime.now(JST).strftime("%H:%M"),
+                "odds": dict(odds_map),
+            }
+            res["odds_move"] = {"has_prev": False, "prev_time": datetime.datetime.now(JST).strftime("%H:%M"), "curr_time": datetime.datetime.now(JST).strftime("%H:%M"), "drops": [], "rises": [], "diff_map": {}}
+            st.toast("今のオッズを基準にセットしました！")
+            st.rerun()
+
+        if fast_recheck:
+            jcd = boat_ai.PLACES[res["place"]]
+            with st.spinner("最新オッズ＆直前情報を高速チェック中..."):
+                new_data = copy.deepcopy(res["data"])
+                try:
+                    before = boat_ai.parse_beforeinfo(res["date_str"], jcd, res["race"])
+                    new_data["weather"] = before["weather"]
+                    new_data["beforeinfo_updated"] = before["updated"]
+                    for b in new_data["boats"]:
+                        num = b["boat"]
+                        if num in before["exhibit"]:
+                            b.update(before["exhibit"][num])
+                        if num in before["start_display"]:
+                            b.update(before["start_display"][num])
+                except Exception:
+                    pass
+                new_odds = boat_ai.fetch_trifecta_odds(res["date_str"], jcd, res["race"])
+                new_ranked, new_probs, new_notes = boat_ai.score_boats(
+                    new_data, res["boaters"], weights=ai_weights
+                )
+                new_dist = boat_ai.analyze_market_distortion(new_probs, new_odds)
+                new_top = sorted(new_probs.items(), key=lambda x: x[1], reverse=True)[:6]
+                new_ev = new_dist["ev_picks"]
+                new_danger = evaluate_danger_sensor(new_data, new_ranked, new_ev, new_odds)
+                new_move = analyze_odds_movement(race_key, new_odds)
+
+                res["data"] = new_data
+                res["ranked"] = new_ranked
+                res["notes"] = new_notes
+                res["top_prob"] = new_top
+                res["ev_list"] = new_ev
+                res["distortion"] = new_dist
+                res["danger"] = new_danger
+                res["odds_move"] = new_move
+                res["odds_map"] = new_odds
+                st.rerun()
+
+        # 急落レーダー結果パネル
+        if odds_move.get("has_prev"):
+            drops = odds_move.get("drops", [])
+            if drops:
+                rows_html = []
+                for d in drops[:4]:
+                    c = d["comb"]
+                    rows_html.append(
+                        f'<div class="radar-item">'
+                        f'{combo_html(c[0], c[1], c[2])}'
+                        f'<span><b>{d["old"]:.1f}倍 → {d["new"]:.1f}倍</b>'
+                        f'<span class="drop-badge">🔥 急売れ {d["pct"]:.0f}%</span></span>'
+                        f'</div>'
+                    )
+                st.markdown(
+                    f'<div class="radar-box">'
+                    f'<div class="radar-title">📡 直前オッズ急落レーダー（{odds_move["prev_time"]} → {odds_move["curr_time"]}）</div>'
+                    f'{"".join(rows_html)}'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.caption(f"📡 オッズ急落レーダー（{odds_move['prev_time']} → {odds_move['curr_time']}）：今のところ大きな急売れ（-12%以上）はありません。")
+        elif odds_map:
+            st.caption(f"📡 オッズ基準を記録済（{odds_move.get('prev_time', '')}）。締切3分前に上の「高速再チェック」を押すと急売れが光ります。")
+
         if notes:
             note_lines = "<br>".join(f"・{n}" for n in notes)
             st.markdown(f'<div class="note-box">{note_lines}</div>', unsafe_allow_html=True)
 
-        # ウィンチケット風 3タブ（出走表＆印 ／ 買い目＆自動資金配分 ／ AI展開）
-        if res["use_ai"]:
-            tab_card, tab_bet, tab_ai = st.tabs(["🚤 出走表・印", "💰 買い目・配分", "🤖 AI展開"])
-        else:
-            tab_card, tab_bet = st.tabs(["🚤 出走表・印", "💰 買い目・配分"])
-            tab_ai = None
+        # 3タブ（出走表・印 ／ 買い目・配分 ／ AI展開）
+        tab_card, tab_bet, tab_ai = st.tabs(["🚤 出走表・印", "💰 買い目・配分", "🤖 AI展開"])
 
-        # --- タブ1：ウィンチケット風 出走表（公式6色＋予想印◎○▲△☆） ---
+        # --- タブ1：出走表（公式6色＋予想印＋体重） ---
         with tab_card:
             sort_mode = pick_chips(
                 "並び順",
@@ -1075,6 +1279,8 @@ if active_mode == "predict":
                 ex_s = f"{r['ex_time']:.2f}" if r["ex_time"] is not None else "-"
                 st_ex = raw.get("st_exhibit") or "-"
                 f_txt = raw.get("F", "-")
+                wt = r.get("weight")
+                wt_html = f'<span class="wt-kg">{wt:.1f}kg</span>' if wt is not None else ""
                 pct = r["win_prob"] * 100
                 bar_w = min(100, int(r["win_prob"] / max(max_prob, 0.01) * 100))
 
@@ -1090,7 +1296,7 @@ if active_mode == "predict":
                     f'{mark_badge(mark)}'
                     f'<div style="min-width:0;">'
                     f'<span class="racer-name">{r["name"]}</span>'
-                    f'<span class="{c_cls}">{r["class"]}</span>{boost_html}'
+                    f'<span class="{c_cls}">{r["class"]}</span>{wt_html}{boost_html}'
                     f'</div></div>'
                     f'<div style="text-align:right;flex-shrink:0;">'
                     f'<div class="prob-val">{pct:.1f}%</div>'
@@ -1106,7 +1312,7 @@ if active_mode == "predict":
                     unsafe_allow_html=True,
                 )
 
-        # --- タブ2：ウィンチケット風 買い目＆自動・資金配分 ---
+        # --- タブ2：買い目＆自動・資金配分 ---
         with tab_bet:
             if odds_map:
                 st.markdown(
@@ -1116,7 +1322,7 @@ if active_mode == "predict":
 
                 budget_choice = pick_chips(
                     "予算",
-                    [500, 1000, 2000, 3000, 5000],
+                    [500, 1000, 2000, 3000, 5000, 10000],
                     st.session_state["budget_yen"],
                     key="chips_budget",
                     fmt_fn=lambda y: f"¥{y:,}",
@@ -1148,7 +1354,6 @@ if active_mode == "predict":
                             "odd": o,
                             "ev": e,
                             "detail": detail_map.get(c, {}),
-                            "is_ev": True,
                         }
                         for c, p, o, e in ev_list[:4]
                     ]
@@ -1160,7 +1365,6 @@ if active_mode == "predict":
                             "odd": odds_map.get(c),
                             "ev": (p * odds_map[c]) if odds_map.get(c) else 0.0,
                             "detail": detail_map.get(c, {}),
-                            "is_ev": (odds_map.get(c) is not None and p * odds_map[c] >= 1.1),
                         }
                         for c, p in top_prob
                     ]
@@ -1177,7 +1381,6 @@ if active_mode == "predict":
                     if alloc["trimmed"]:
                         st.caption(f"※ 予算 ¥{budget_choice:,} に合わせて、上位 {len(alloc['rows'])} 点に絞って配分しました。")
 
-                    # 見込み払戻サマリー
                     min_p = alloc["min_payout"]
                     max_p = alloc["max_payout"]
                     min_cls = "alloc-v alloc-v-pos" if min_p >= alloc["total_cost"] else "alloc-v"
@@ -1190,7 +1393,6 @@ if active_mode == "predict":
                         unsafe_allow_html=True,
                     )
 
-                    # テレボート打ち込み用カンペ
                     f_lines = format_formation_lines([r["comb"] for r in alloc["rows"]])
                     st.markdown(
                         f'<div class="kanpe-box">'
@@ -1200,7 +1402,6 @@ if active_mode == "predict":
                         unsafe_allow_html=True,
                     )
 
-                    # 各買い目カード（賭け金＋見込み払戻つき）
                     for row in alloc["rows"]:
                         b1, b2, b3 = row["comb"]
                         det = row.get("detail", {})
@@ -1208,6 +1409,7 @@ if active_mode == "predict":
                         v_ratio = det.get("value_ratio", 1.0)
                         edge_pct = (row["prob"] - m_prob) * 100
                         tag = det.get("tag", "")
+                        mv = diff_map.get(row["comb"], {})
 
                         if row["ev"] >= 1.1:
                             card_cls = "bet-card bet-card-ev"
@@ -1219,17 +1421,22 @@ if active_mode == "predict":
                             card_cls = "bet-card"
                             badge_cls = "ev-badge ev-mid"
 
-                        dist_html = (
-                            f'<div class="dist-tag">割安 {v_ratio:.2f}倍 (+{edge_pct:.1f}%)</div>'
-                            if (row["ev"] >= 1.1 and edge_pct > 0) else ""
-                        )
+                        extra_tags = []
+                        if row["ev"] >= 1.1 and edge_pct > 0:
+                            extra_tags.append(f'<span class="dist-tag">割安 {v_ratio:.2f}倍 (+{edge_pct:.1f}%)</span>')
+                        if mv.get("tag") == "drop":
+                            extra_tags.append(f'<span class="drop-badge">🔥 急売れ {mv["pct"]:.0f}%</span>')
+                        elif mv.get("tag") == "rise":
+                            extra_tags.append(f'<span class="rise-badge">📈 +{mv["pct"]:.0f}%</span>')
+                        tags_html = f'<div style="margin-top:3px;">{"".join(extra_tags)}</div>' if extra_tags else ""
+
                         pay_cls = "payout-ng" if row["is_torigami"] else "payout-ok"
                         tg_txt = " ⚠️トリガミ" if row["is_torigami"] else ""
 
                         st.markdown(
                             f'<div class="{card_cls}">'
                             f'<div class="bet-row-main">'
-                            f'<div>{combo_html(b1, b2, b3)}{dist_html}</div>'
+                            f'<div>{combo_html(b1, b2, b3)}{tags_html}</div>'
                             f'<div style="text-align:right;">'
                             f'<span class="bet-odds">{row["odd"]:.1f}倍</span>'
                             f'<span class="{badge_cls}">EV {row["ev"]:.2f}</span>'
@@ -1280,18 +1487,280 @@ if active_mode == "predict":
                         unsafe_allow_html=True,
                     )
 
-        # --- タブ3：Gemini 展開推理 ---
-        if tab_ai is not None:
-            with tab_ai:
+        # --- タブ3：Gemini 展開推理（スキャナーから飛んだ場合も1タップ起動OK） ---
+        with tab_ai:
+            st.markdown(
+                '<div class="sec-label"><span>🤖 Gemini 展開＆勝負度レポート</span><span class="sec-sub">水質・体重・壁の厚さ反映</span></div>',
+                unsafe_allow_html=True,
+            )
+            if res.get("ai_report"):
+                st.markdown(res["ai_report"])
+            else:
                 st.markdown(
-                    '<div class="sec-label"><span>🤖 Gemini 展開＆勝負度レポート</span><span class="sec-sub">プロ視点解説</span></div>',
+                    '<div class="empty-box">このレースはまだGemini展開推理を実行していません。下のボタンから1タップで推理できます。</div>',
                     unsafe_allow_html=True,
                 )
-                st.markdown(res["ai_report"])
+                if st.button("🤖 このレースをGeminiで展開推理する", type="primary", use_container_width=True, key="btn_run_ai_ondemand"):
+                    with st.spinner("Gemini AI が展開と勝負度を推理中..."):
+                        prompt = gemini_analyst.build_prompt(
+                            data, ranked, notes, top_prob, ev_list, odds_map, res["boaters"], distortion, ai_weights
+                        )
+                        res["ai_report"] = gemini_analyst.ask_gemini(prompt)
+                        res["use_ai"] = True
+                    st.rerun()
 
 
 # ============================================================
-# モード2：📊 答え合わせ ＆ 自律学習
+# モード2：🔍 お宝レース自動スキャナー（宝探しレーダー）
+# ============================================================
+elif active_mode == "scanner":
+    scan_date = st.session_state.get("scan_date", today_jst)
+    scan_date_str = scan_date.strftime("%Y%m%d")
+    scan_live_places = fetch_active_places(scan_date_str)
+
+    if scan_live_places:
+        st.markdown(
+            f'<div class="panel-label"><span>① お宝を探すレース場（{len(scan_live_places)}場開催）</span>'
+            f'<span class="panel-sub">{scan_date.strftime("%m/%d")}</span></div>',
+            unsafe_allow_html=True,
+        )
+        scan_pool = scan_live_places
+        if st.session_state["scan_selected_place"] not in scan_pool:
+            st.session_state["scan_selected_place"] = scan_pool[0]
+    else:
+        st.markdown(
+            '<div class="panel-label"><span>① お宝を探すレース場</span><span class="panel-sub">人気場</span></div>',
+            unsafe_allow_html=True,
+        )
+        scan_pool = POPULAR_PLACES
+
+    scan_place = pick_chips(
+        "スキャン場",
+        scan_pool,
+        st.session_state["scan_selected_place"],
+        key=f"chips_scan_place_{scan_date_str}",
+    )
+    st.session_state["scan_selected_place"] = scan_place
+
+    range_choice = pick_chips(
+        "スキャン範囲",
+        ["全12R（おすすめ）", "前半 1R〜6R", "後半 7R〜12R"],
+        "全12R（おすすめ）",
+        key="chips_scan_range",
+    )
+    if range_choice.startswith("前半"):
+        s_start, s_end = 1, 6
+    elif range_choice.startswith("後半"):
+        s_start, s_end = 7, 12
+    else:
+        s_start, s_end = 1, 12
+
+    with st.expander("📅 別の日付・全24場から選ぶ", expanded=False):
+        sc1, sc2 = st.columns(2)
+        with sc1:
+            new_s_date = st.date_input("開催日", value=scan_date, key="scan_date")
+            scan_date_str = new_s_date.strftime("%Y%m%d")
+        with sc2:
+            s_idx = place_names.index(st.session_state["scan_selected_place"])
+            s_manual = st.selectbox(
+                "全24場から選ぶ",
+                place_names,
+                index=s_idx,
+                format_func=lambda p: f"{boat_ai.PLACES[p]} {p}",
+                key="scan_manual_place",
+            )
+            if s_manual != st.session_state["scan_selected_place"]:
+                st.session_state["scan_selected_place"] = s_manual
+                scan_place = s_manual
+
+    scan_run = st.button(
+        f"🔍 {scan_place} {s_start}R〜{s_end}R からお宝レースを探す",
+        type="primary",
+        use_container_width=True,
+    )
+
+    if scan_run:
+        jcd = boat_ai.PLACES[scan_place]
+        prog = st.progress(0.0)
+        status = st.empty()
+        found_items = []
+        target_rs = list(range(s_start, s_end + 1))
+
+        for i_r, rno in enumerate(target_rs, start=1):
+            status.info(f"🔍 {scan_place} {rno}R をスキャン中… ({i_r}/{len(target_rs)})")
+            try:
+                data = boat_ai.parse_racelist(scan_date_str, jcd, rno)
+                data["place"] = scan_place
+                try:
+                    before = boat_ai.parse_beforeinfo(scan_date_str, jcd, rno)
+                    data["weather"] = before["weather"]
+                    data["beforeinfo_updated"] = before["updated"]
+                    for b in data["boats"]:
+                        num = b["boat"]
+                        if num in before["exhibit"]:
+                            b.update(before["exhibit"][num])
+                        if num in before["start_display"]:
+                            b.update(before["start_display"][num])
+                except Exception:
+                    data["beforeinfo_updated"] = False
+
+                odds_map = boat_ai.fetch_trifecta_odds(scan_date_str, jcd, rno)
+                ranked, trifecta_probs, notes = boat_ai.score_boats(data, [], weights=ai_weights)
+                distortion = boat_ai.analyze_market_distortion(trifecta_probs, odds_map)
+                top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
+                ev_list = distortion["ev_picks"]
+                danger = evaluate_danger_sensor(data, ranked, ev_list, odds_map)
+                conf = compute_confidence(ranked, ev_list, odds_map, danger)
+
+                # 初回のオッズ基準もついでに記憶（あとで急落レーダーがすぐ使える！）
+                r_key = f"{scan_date_str}_{scan_place}_{rno}"
+                odds_move = analyze_odds_movement(r_key, odds_map)
+
+                max_ev = max((x[3] for x in ev_list), default=0.0)
+                # ランキング用のお宝スコア
+                treasure_score = max_ev * 100.0 + len(ev_list) * 8.0
+                if data.get("beforeinfo_updated"):
+                    treasure_score += 20.0
+                if danger["level"] == "RED":
+                    treasure_score -= 150.0
+                elif danger["level"] == "YELLOW":
+                    treasure_score -= 25.0
+                if not odds_map:
+                    treasure_score -= 80.0
+
+                found_items.append({
+                    "place": scan_place,
+                    "race": rno,
+                    "date_str": scan_date_str,
+                    "data": data,
+                    "ranked": ranked,
+                    "notes": notes,
+                    "top_prob": top_prob,
+                    "ev_list": ev_list,
+                    "distortion": distortion,
+                    "danger": danger,
+                    "conf": conf,
+                    "odds_move": odds_move,
+                    "odds_map": odds_map,
+                    "max_ev": max_ev,
+                    "treasure_score": treasure_score,
+                })
+            except Exception:
+                pass
+
+            prog.progress(i_r / len(target_rs))
+            time.sleep(0.35)
+
+        prog.empty()
+        status.empty()
+        found_items.sort(key=lambda x: x["treasure_score"], reverse=True)
+        st.session_state["scan_result"] = {
+            "place": scan_place,
+            "date_str": scan_date_str,
+            "items": found_items,
+        }
+
+    sr = st.session_state.get("scan_result")
+    if not sr:
+        st.markdown(
+            '<div class="guide-card">'
+            '<div class="guide-title">🔍 お宝レース自動スキャナーとは？</div>'
+            '<div class="guide-step"><b>1.</b> 開催場を選んでボタンを押すだけで、最大12レースを一気に巡回</div>'
+            '<div class="guide-step"><b>2.</b> <b>「青信号×高期待値」のおいしいレース順</b>にランキング表示</div>'
+            '<div class="guide-step"><b>3.</b> 気になったレースを押すと<b>待ち時間0秒</b>で買い目＆資金配分にジャンプ！</div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        items = sr["items"]
+        if not items:
+            st.markdown(
+                '<div class="empty-box">対象レースを取得できませんでした。開催日と開催場を確認してください。</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            hot_cnt = sum(1 for it in items if it["ev_list"] and it["danger"]["level"] != "RED")
+            st.markdown(
+                f'<div class="race-hero">'
+                f'<div class="race-hero-top">'
+                f'<div class="race-hero-name">🔍 {sr["place"]} お宝ランキング</div>'
+                f'<div class="race-hero-date">{len(items)}R スキャン完了</div>'
+                f'</div>'
+                f'<div class="chip-row">'
+                f'<span class="info-chip info-chip-ok">狙い目候補 {hot_cnt}レース発見</span>'
+                f'<span class="info-chip">オッズ基準も自動記録済</span>'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
+
+            def jump_to_race(item_obj: dict):
+                st.session_state["selected_place"] = item_obj["place"]
+                st.session_state["race_no"] = item_obj["race"]
+                st.session_state["last_result"] = {
+                    "place": item_obj["place"],
+                    "race": item_obj["race"],
+                    "date_str": item_obj["date_str"],
+                    "data": item_obj["data"],
+                    "ranked": item_obj["ranked"],
+                    "notes": item_obj["notes"],
+                    "top_prob": item_obj["top_prob"],
+                    "ev_list": item_obj["ev_list"],
+                    "distortion": item_obj["distortion"],
+                    "danger": item_obj["danger"],
+                    "odds_move": item_obj["odds_move"],
+                    "odds_map": item_obj["odds_map"],
+                    "boaters": [],
+                    "use_ai": False,
+                    "ai_report": "",
+                }
+                st.session_state["active_mode"] = "predict"
+
+            for idx, it in enumerate(items, start=1):
+                conf = it["conf"]
+                danger = it["danger"]
+                ev_list = it["ev_list"]
+                is_hot = bool(ev_list) and danger["level"] != "RED"
+                card_cls = (
+                    "scan-card scan-card-red" if danger["level"] == "RED"
+                    else ("scan-card scan-card-hot" if is_hot else "scan-card")
+                )
+
+                ex_tag = "直前済" if it["data"].get("beforeinfo_updated") else "出走表のみ"
+                if ev_list:
+                    best_c, _, best_o, best_ev = ev_list[0]
+                    best_txt = f"筆頭お宝 <b>{best_c[0]}-{best_c[1]}-{best_c[2]}</b>（{best_o:.1f}倍 / EV {best_ev:.2f}）ほか計{min(len(ev_list), 4)}点"
+                elif it["odds_map"]:
+                    best_txt = "お宝買い目なし（見送り寄り）"
+                else:
+                    best_txt = "オッズ未発売"
+
+                top1 = it["ranked"][0] if it["ranked"] else None
+                honmei_s = f"本命 {top1['boat']}号艇 {top1['name']} ({top1['win_prob']*100:.0f}%)" if top1 else ""
+
+                st.markdown(
+                    f'<div class="{card_cls}">'
+                    f'<div class="scan-head">'
+                    f'<div style="display:flex;align-items:center;gap:8px;">'
+                    f'<span style="font-size:17px;font-weight:900;color:#FFFFFF;">#{idx} {it["race"]}R</span>'
+                    f'<span class="conf-badge {conf["cls"]}">{conf["grade"]}</span>'
+                    f'</div>'
+                    f'<span style="font-size:11.5px;font-weight:800;color:#CBD5E1;">{danger["icon"]} · {ex_tag}</span>'
+                    f'</div>'
+                    f'<div class="scan-meta">{honmei_s}<br>{best_txt}</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+                st.button(
+                    f"🎯 {it['place']} {it['race']}R の買い目・資金配分を開く",
+                    key=f"jump_scan_{idx}_{it['race']}",
+                    on_click=jump_to_race,
+                    args=(it,),
+                    use_container_width=True,
+                )
+
+
+# ============================================================
+# モード3：📊 答え合わせ ＆ 自律学習
 # ============================================================
 elif active_mode == "backtest":
     bt_picked_date = st.session_state.get("bt_date", today_jst)
@@ -1411,8 +1880,8 @@ elif active_mode == "backtest":
             '<div class="guide-card">'
             '<div class="guide-title">📊 答え合わせ＆自律学習</div>'
             '<div class="guide-step"><b>1.</b> 終わったレースをまとめて集計して回収率をチェック</div>'
-            '<div class="guide-step"><b>2.</b> 結果の下に出る「🧠 AIを自律学習させる」を押すだけ</div>'
-            '<div class="guide-step"><b>3.</b> 実際の着順からAIが自分で配点を賢く直します</div>'
+            '<div class="guide-step"><b>2.</b> 毎晩22:30に自動ロボットも裏で学習してくれます</div>'
+            '<div class="guide-step"><b>3.</b> 手動で「🧠 AIを自律学習させる」もいつでも使えます</div>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -1491,7 +1960,7 @@ elif active_mode == "backtest":
             st.markdown(
                 '<div class="learn-box">'
                 '<div class="learn-title">🧠 自律学習ループ</div>'
-                '<div class="learn-text">この結果からAIが弱点を見つけて、イン・モーター・気象の配点を自動で賢くします。</div>'
+                '<div class="learn-text">この結果からAIが弱点を見つけて、イン・モーター・気象・体重の配点を自動で賢くします。</div>'
                 '</div>',
                 unsafe_allow_html=True,
             )
@@ -1579,7 +2048,7 @@ elif active_mode == "backtest":
 
 
 # ============================================================
-# モード3：🧠 AI脳みそ管理
+# モード4：🧠 AI脳みそ管理
 # ============================================================
 else:
     st.markdown(
@@ -1588,12 +2057,19 @@ else:
         f'<div class="race-hero-name">🧠 AI 脳みそステータス</div>'
         f'<div class="race-hero-date">更新: {ai_weights.get("last_updated") or "初期状態"}</div>'
         f'</div>'
-        f'<div class="race-hero-sub">答え合わせの自律学習で調整された、今のAIの重視バランスです。</div>'
+        f'<div class="race-hero-sub">毎晩の自動ロボット＆答え合わせ学習で進化した、今のAIの配点バランスです。</div>'
         f'<div class="chip-row">'
         f'<span class="info-chip info-chip-ok">累計学習レース：{ai_weights.get("trained_races", 0)}R</span>'
+        f'<span class="info-chip">自動ロボット 毎日22:30稼働</span>'
         f'</div></div>',
         unsafe_allow_html=True,
     )
+
+    if st.button("🔄 GitHubに保存された最新の脳みそを再読込", use_container_width=True, key="btn_reload_weights"):
+        st.session_state["ai_weights"] = boat_ai.load_weights()
+        st.success("最新の脳みそを読み込みました！")
+        time.sleep(0.5)
+        st.rerun()
 
     for key, label in boat_ai.WEIGHT_LABELS.items():
         val = ai_weights[key]
@@ -1614,7 +2090,7 @@ else:
         )
 
     st.markdown(
-        '<div class="sec-label"><span>💾 脳みそのバックアップ ＆ 復元</span><span class="sec-sub">初期化対策</span></div>',
+        '<div class="sec-label"><span>💾 脳みそのバックアップ ＆ 復元</span><span class="sec-sub">手動保存用</span></div>',
         unsafe_allow_html=True,
     )
     c_dl, c_rst = st.columns(2)

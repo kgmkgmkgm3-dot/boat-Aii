@@ -2,7 +2,7 @@ name: BOAT AI 毎日自動学習ロボット
 
 on:
   schedule:
-    # 毎日 22:30 JST (UTC 13:30) に自動で起動
+    # 毎日 22:45 JST (UTC 13:30) に自動で起動
     - cron: "45 13 * * *"
   # GitHub画面から「今すぐテスト実行」できるボタン
   workflow_dispatch:

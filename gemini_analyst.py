@@ -276,6 +276,158 @@ def build_prompt(
 """
 
 
+def build_note_pack_prompt(place: str, date_str: str, pack_entries: list, budget_yen: int = 1000) -> str:
+    """お宝数レースパック用のnote記事＆X告知文プロンプト（クールなデータ派アナリスト仕様）"""
+    d_fmt = f"{int(date_str[4:6])}/{int(date_str[6:])}"
+    profile = boat_ai.PLACE_PROFILES.get(place, {})
+    race_nums_txt = "・".join(f"{e['race']}R" for e in pack_entries)
+
+    blocks = []
+    for e in pack_entries:
+        data = e["data"]
+        ranked = e["ranked"]
+        marks = ["◎", "○", "▲", "△"]
+        top_str = " / ".join(
+            f"{marks[i]}{r['boat']}号艇 {r['name']}({r['class']}・AI勝率{r['win_prob']*100:.1f}%)"
+            for i, r in enumerate(ranked[:4])
+        )
+        w_items = [f"{k}:{v}" for k, v in (data.get("weather") or {}).items() if k != "風向コード"]
+        w_txt = " / ".join(w_items) if w_items else "直前気象未公開"
+        notes_txt = " ／ ".join(e.get("notes", [])[:5]) if e.get("notes") else "特記事項なし"
+
+        alloc_rows = e.get("alloc_rows") or []
+        if alloc_rows:
+            bet_lines = []
+            for row in alloc_rows:
+                c = row["comb"]
+                bet_lines.append(
+                    f"  ・{c[0]}-{c[1]}-{c[2]}（現在{row['odd']:.1f}倍 / EV {row['ev']:.2f}）→ 推奨 ¥{row['stake']:,}（的中目安 ¥{row['payout']:,}）"
+                )
+            bets_txt = "\n".join(bet_lines)
+        else:
+            fb_combos = e.get("fallback_combos") or []
+            bets_txt = "\n".join(
+                f"  ・{c[0]}-{c[1]}-{c[2]}（AI確率 {p*100:.1f}% / オッズ未発売・暫定）"
+                for c, p in fb_combos
+            ) or "  ・買い目データなし"
+
+        blocks.append(
+            f"■ {place} {e['race']}R（{data.get('title', '')}）\n"
+            f"  判定: {e['conf']['grade']}（{e['conf']['reason']}） / リスク判定: {e['danger']['icon']}\n"
+            f"  気象: {w_txt}\n"
+            f"  AI評価上位: {top_str}\n"
+            f"  フォーメーション目安: {e.get('formation_str', '-')}\n"
+            f"  検知ポイント: {notes_txt}\n"
+            f"  推奨買い目＆資金配分（予算¥{budget_yen:,}想定）:\n{bets_txt}"
+        )
+
+    races_detail = "\n\n".join(blocks)
+
+    return f"""あなたは競艇（ボートレース）の「独自AI×期待値（EV）」で割安オッズだけを狙う、クールで信頼感のあるデータアナリストです。
+noteで販売する「{d_fmt} {place} 厳選お宝{len(pack_entries)}レースパック（対象：{race_nums_txt}）」の記事と、X（旧Twitter）用の告知ポスト文を作成してください。
+
+【キャラクター＆トーンの絶対ルール】
+1. キャラクター：冷静・誠実・データ重視のプロ分析官。ただし専門用語は一般のファンにもスッと伝わるよう噛み砕いて書く。
+2. 禁止表現：「絶対当たる」「100%的中」「爆益確定」「必ず儲かる」などの煽り・詐欺っぽい表現は一切使わない。
+3. 売れるポイント：「AIが弾き出した勝率と、市場オッズのズレ（割安な期待値）」「水質・風・2コースの壁の厚さ」など、プロの根拠を簡潔に見せて納得感を作る。
+4. 数値は必ず下の実データと完全一致させること（買い目・オッズ・EV・金額を勝手に変えない）。
+
+【対象データ】
+日付: {d_fmt} / 開催場: {place}（水質:{profile.get('water', '-')} / 特徴:{profile.get('note', '-')}）
+対象レース: {race_nums_txt}（計{len(pack_entries)}レース）
+1レースあたり資金配分目安: ¥{budget_yen:,}
+
+{races_detail}
+
+【出力フォーマット（厳守）】
+必ず以下の3つの区切りタグを使って出力してください（余計な挨拶や説明は一切書かないこと）。
+
+===TITLE===
+（noteの記事タイトルを1行だけ。例：【{d_fmt} {place}】AI期待値厳選・お宝{len(pack_entries)}レースパック（{race_nums_txt}））
+===BODY===
+（noteの本文をそのまま貼れる形で作成。以下の構成にする）
+・冒頭（無料エリア）：挨拶、今日の{place}の水面傾向、今回AIが厳選した{len(pack_entries)}レースの一覧（レース番号・自信度・最大EVのみ記載し、買い目や本命艇は絶対に無料エリアに書かない！）
+・「━━━━━━━━━━ ここから有料エリア ━━━━━━━━━━」の区切り線
+・有料エリア：各レースごとに見出しをつけ、「◎○▲印」「1マーク展開シナリオ（2〜3行）」「推奨フォーメーション」「期待値買い目＆¥{budget_yen:,}トリガミ防止配分」「警戒点（1行）」をスッキリ読みやすくまとめる
+・最後：締めのひとこと（「直前のオッズ変動・進入変化をご確認のうえ、舟券購入は無理のない範囲・自己責任でお楽しみください。」）
+===XPOST===
+（X用の告知ポスト文。URLを後から1行足すため、全体105文字以内で簡潔・クールに。煽りNG。末尾に #競艇予想 #ボートレース予想 #{place}競艇 のハッシュタグを入れる）
+"""
+
+
+def generate_note_pack(place: str, date_str: str, pack_entries: list, budget_yen: int = 1000) -> dict:
+    """お宝パックのnoteタイトル・本文・X告知文をまとめて自動生成"""
+    api_key = load_api_key()
+    if not api_key:
+        return {"ok": False, "error": "Gemini APIキーが未設定です。"}
+
+    prompt = build_note_pack_prompt(place, date_str, pack_entries, budget_yen)
+    last_err = ""
+
+    for model in CANDIDATE_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.45,
+                "maxOutputTokens": 6144,
+            },
+        }
+        for attempt in range(2):
+            try:
+                res = requests.post(url, json=payload, timeout=55)
+                if res.status_code != 200:
+                    last_err = f"{model}: HTTP {res.status_code}"
+                    if res.status_code in (429, 500, 503) and attempt == 0:
+                        time.sleep(1.0)
+                        continue
+                    break
+
+                body = res.json()
+                candidates = body.get("candidates", [])
+                if not candidates:
+                    last_err = f"{model}: 応答なし"
+                    break
+
+                parts = candidates[0].get("content", {}).get("parts", [])
+                raw_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+                if not raw_text:
+                    last_err = f"{model}: テキスト空"
+                    continue
+
+                m_title = re.search(r"===TITLE===\s*(.*?)\s*===BODY===", raw_text, re.DOTALL)
+                m_body = re.search(r"===BODY===\s*(.*?)\s*===XPOST===", raw_text, re.DOTALL)
+                m_x = re.search(r"===XPOST===\s*(.*)", raw_text, re.DOTALL)
+
+                d_fmt = f"{int(date_str[4:6])}/{int(date_str[6:])}"
+                r_txt = "・".join(f"{e['race']}R" for e in pack_entries)
+
+                title = m_title.group(1).strip().splitlines()[0] if m_title else f"【{d_fmt} {place}】AI期待値厳選・お宝{len(pack_entries)}レースパック（{r_txt}）"
+                article_body = m_body.group(1).strip() if m_body else raw_text
+                x_post = (
+                    m_x.group(1).strip()
+                    if m_x
+                    else f"【{d_fmt} {place}】独自AIの期待値分析から割安オッズを厳選したお宝{len(pack_entries)}Rパック（{r_txt}）を公開しました。\n#競艇予想 #ボートレース予想 #{place}競艇"
+                )
+
+                return {
+                    "ok": True,
+                    "title": title,
+                    "body": article_body,
+                    "x_post": x_post,
+                    "model": model,
+                    "error": "",
+                }
+            except Exception as e:
+                last_err = f"{model}: {e}"
+                if attempt == 0:
+                    time.sleep(0.8)
+                    continue
+                break
+
+    return {"ok": False, "error": last_err or "記事の作成に失敗しました。"}
+
+
 def ask_gemini(prompt: str) -> str:
     api_key = load_api_key()
     if not api_key:

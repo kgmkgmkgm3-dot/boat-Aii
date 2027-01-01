@@ -3,10 +3,17 @@ import datetime
 import json
 import os
 import re
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import boat_ai
+
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
 HISTORY_FILE = "race_history.json"
@@ -17,7 +24,8 @@ WEIGHTS_FILE = boat_ai.WEIGHTS_FILE
 MAX_HISTORY = 1500       # 直近1,500R（約10日分の全場データ）を保持
 MAX_PLACES_PER_RUN = 24  # 開催している全24場までまるごと巡回
 MIN_TRAIN_RACES = 25     # 抜き打ち検証つき学習を始める最低レース数
-MAX_WORKERS = 2          # boatrace.jpに優しい安定2並列
+MAX_WORKERS = 5          # 爆速＆安定の5並列
+MAX_RUN_SECONDS = 360    # 最大6分で必ず切り上げて保存（無限待ち防止）
 
 
 def _serialize_record(key: str, raw_rec: dict) -> dict:
@@ -105,13 +113,15 @@ def fetch_active_places(date_str: str) -> list:
     return found
 
 
-def _collect_venue_races(date_str: str, place: str, existing_keys: set, weights: dict) -> list:
+def _collect_venue_races(date_str: str, place: str, existing_keys: set, weights: dict, deadline_ts: float = 0.0) -> list:
     """1会場ぶん（1R〜12R）の終了済みレースを回収"""
     jcd = boat_ai.PLACES[place]
     collected = []
     unfinished_streak = 0
 
     for rno in range(1, 13):
+        if deadline_ts and time.time() >= deadline_ts:
+            break
         key = f"{date_str}_{jcd}_{rno}"
         if key in existing_keys:
             unfinished_streak = 0
@@ -303,8 +313,10 @@ def main():
     new_records = []
     places_done = 0
 
+    deadline_ts = t0 + MAX_RUN_SECONDS
+
     for target_date in (today_str, yesterday_str):
-        if places_done >= MAX_PLACES_PER_RUN:
+        if places_done >= MAX_PLACES_PER_RUN or time.time() >= deadline_ts:
             break
 
         active_places = fetch_active_places(target_date)
@@ -327,7 +339,7 @@ def main():
 
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
             fut_map = {
-                ex.submit(_collect_venue_races, target_date, p, existing_keys, weights): p
+                ex.submit(_collect_venue_races, target_date, p, existing_keys, weights, deadline_ts): p
                 for p in batch_places
             }
             for fut in as_completed(fut_map):

@@ -549,6 +549,66 @@ def cached_parse_racelist(date_str: str, jcd: str, race: int) -> dict:
     return boat_ai.parse_racelist(date_str, jcd, race, use_daily_cache=True, retries=2, timeout=(8, 20))
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_parse_beforeinfo(date_str: str, jcd: str, race: int, bust: int = 0) -> dict:
+    return boat_ai.parse_beforeinfo(date_str, jcd, race, retries=2, timeout=(8, 20))
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_fetch_trifecta_odds(date_str: str, jcd: str, race: int, bust: int = 0) -> dict:
+    return boat_ai.fetch_trifecta_odds(date_str, jcd, race, retries=2, timeout=(8, 20))
+
+
+@st.cache_resource
+def get_shared_cache() -> dict:
+    """スマホのスリープやタブ切替でも消えないサーバー側メモリキャッシュ"""
+    return {
+        "predict": {},       # race_key -> res_dict
+        "scan": {},          # f"{date_str}_{place}" -> sr_dict
+        "backtest": {},      # f"{date_str}_{place}" -> bt_dict
+        "bt_race": {},       # f"{date_str}_{place}_{rno}" -> finished ev_res
+        "note_pack": {},     # f"{date_str}_{place}" -> np_res
+        "bust_counter": 0,   # 手動更新時のキャッシュ回避カウンタ
+    }
+
+
+def _prune_cache(d: dict, max_items: int):
+    while len(d) > max_items:
+        oldest_key = next(iter(d))
+        d.pop(oldest_key, None)
+
+
+def _save_predict_cache(race_key: str, res_obj: dict):
+    sc = get_shared_cache()["predict"]
+    sc[race_key] = res_obj
+    _prune_cache(sc, 160)
+
+
+def _get_predict_cache(race_key: str):
+    return get_shared_cache()["predict"].get(race_key)
+
+
+def _register_scan_items_to_predict_cache(items: list):
+    """お宝スキャンで取得した全レースを予想キャッシュにも自動登録（既存のAI推理・オリジナル展示は維持）"""
+    sc = get_shared_cache()["predict"]
+    for it in items:
+        r_key = f"{it['date_str']}_{it['place']}_{it['race']}"
+        prev = sc.get(r_key, {})
+        sc[r_key] = {
+            "place": it["place"], "race": it["race"], "date_str": it["date_str"],
+            "data": it["data"], "ranked": it["ranked"], "notes": it["notes"],
+            "top_prob": it["top_prob"], "ev_list": it["ev_list"],
+            "distortion": it["distortion"], "danger": it["danger"],
+            "odds_move": it["odds_move"], "odds_map": it["odds_map"],
+            "orig_exhibit": prev.get("orig_exhibit") or it.get("orig_exhibit", {}),
+            "boaters": prev.get("boaters", []),
+            "use_ai": prev.get("use_ai", False),
+            "ai_report": prev.get("ai_report", ""),
+            "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
+        }
+    _prune_cache(sc, 160)
+
+
 def pick_chips(label: str, options: list, current_val, key: str, fmt_fn=None):
     if hasattr(st, "pills"):
         default_val = current_val if current_val in options else options[0]
@@ -856,11 +916,11 @@ def recompute_result_with_orig(res_obj: dict, orig_data: dict, weights: dict):
     res_obj["orig_exhibit"] = orig_data
 
 
-def _scan_one_race_worker(scan_date_str: str, jcd: str, scan_place: str, rno: int, weights: dict, orig_data: dict, base_data: dict):
+def _scan_one_race_worker(scan_date_str: str, jcd: str, scan_place: str, rno: int, weights: dict, orig_data: dict, base_data: dict, bust: int = 0):
     data = copy.deepcopy(base_data)
     data["place"] = scan_place
     try:
-        before = boat_ai.parse_beforeinfo(scan_date_str, jcd, rno, retries=2, timeout=(8, 20))
+        before = cached_parse_beforeinfo(scan_date_str, jcd, rno, bust=bust)
         data["weather"] = before["weather"]
         data["beforeinfo_updated"] = before["updated"]
         for b in data["boats"]:
@@ -872,7 +932,7 @@ def _scan_one_race_worker(scan_date_str: str, jcd: str, scan_place: str, rno: in
     except Exception:
         data["beforeinfo_updated"] = False
 
-    odds_map = boat_ai.fetch_trifecta_odds(scan_date_str, jcd, rno, retries=2, timeout=(8, 20))
+    odds_map = cached_fetch_trifecta_odds(scan_date_str, jcd, rno, bust=bust)
     ranked, trifecta_probs, notes = boat_ai.score_boats(
         data, [], weights=weights, orig_exhibit=orig_data
     )
@@ -901,9 +961,13 @@ def _scan_one_race_worker(scan_date_str: str, jcd: str, scan_place: str, rno: in
     }
 
 
-def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weights: dict) -> tuple:
+def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weights: dict, force_refresh: bool = False) -> tuple:
     jcd = boat_ai.PLACES[scan_place]
     t0 = time.time()
+    sc = get_shared_cache()
+    if force_refresh:
+        sc["bust_counter"] += 1
+    bust_val = sc["bust_counter"]
     prog = st.progress(0.0)
     status = st.empty()
 
@@ -950,7 +1014,7 @@ def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weig
             saved_orig = orig_store.get(r_key, {})
             fut = ex.submit(
                 _scan_one_race_worker,
-                scan_date_str, jcd, scan_place, rno, weights, saved_orig, base_map[rno],
+                scan_date_str, jcd, scan_place, rno, weights, saved_orig, base_map[rno], bust_val,
             )
             fut_map[fut] = rno
 
@@ -973,7 +1037,7 @@ def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weig
             r_key = f"{scan_date_str}_{scan_place}_{rno}"
             saved_orig = orig_store.get(r_key, {})
             item = _scan_one_race_worker(
-                scan_date_str, jcd, scan_place, rno, weights, saved_orig, base_map[rno]
+                scan_date_str, jcd, scan_place, rno, weights, saved_orig, base_map[rno], bust_val
             )
             item["odds_move"] = analyze_odds_movement(r_key, item["odds_map"])
             found_map[rno] = item
@@ -1091,12 +1155,35 @@ if active_mode == "predict":
     )
     st.session_state["race_no"] = race
 
-    run_btn = st.button(f"⚡ {place} {race}R を予想する", type="primary", use_container_width=True)
+    current_race_key = f"{date_str}_{place}_{race}"
+    cached_for_current = _get_predict_cache(current_race_key)
+
+    # すでに読込済のレース一覧をさりげなく表示
+    cached_same_place = sorted(
+        int(k.split("_")[2])
+        for k in get_shared_cache()["predict"].keys()
+        if k.startswith(f"{date_str}_{place}_")
+    )
+    if cached_same_place:
+        st.caption(f"⚡ {place} 読込済（タップで0秒表示）：" + "・".join(f"{r}R" for r in cached_same_place))
+
+    if cached_for_current:
+        btn_label = f"🔄 {place} {race}R を最新オッズ＆展示で再取得（読込済）"
+        btn_type = "secondary"
+    else:
+        btn_label = f"⚡ {place} {race}R を予想する"
+        btn_type = "primary"
+
+    run_btn = st.button(btn_label, type=btn_type, use_container_width=True)
 
     if run_btn:
         jcd = boat_ai.PLACES[place]
-        race_key_new = f"{date_str}_{place}_{race}"
+        race_key_new = current_race_key
         saved_orig = st.session_state["orig_exhibit_store"].get(race_key_new, {})
+        sc = get_shared_cache()
+        if cached_for_current:
+            sc["bust_counter"] += 1
+        bust_val = sc["bust_counter"]
 
         with st.spinner(f"{place} {race}R の出走表・水質・体重・オッズを取得中..."):
             try:
@@ -1111,7 +1198,10 @@ if active_mode == "predict":
             wait_box = st.empty()
             for attempt in range(1, max_attempts + 1):
                 try:
-                    before = boat_ai.parse_beforeinfo(date_str, jcd, race)
+                    if attempt > 1:
+                        sc["bust_counter"] += 1
+                        bust_val = sc["bust_counter"]
+                    before = cached_parse_beforeinfo(date_str, jcd, race, bust=bust_val)
                     if before["updated"]:
                         break
                     if attempt < max_attempts:
@@ -1132,7 +1222,7 @@ if active_mode == "predict":
                     if num in before["start_display"]:
                         b.update(before["start_display"][num])
 
-            odds_map = boat_ai.fetch_trifecta_odds(date_str, jcd, race)
+            odds_map = cached_fetch_trifecta_odds(date_str, jcd, race, bust=bust_val)
 
         ranked, trifecta_probs, notes = boat_ai.score_boats(
             data, boaters_labels, weights=ai_weights, orig_exhibit=saved_orig
@@ -1151,13 +1241,19 @@ if active_mode == "predict":
                 )
                 ai_report = gemini_analyst.ask_gemini(prompt)
 
-        st.session_state["last_result"] = {
+        new_res = {
             "place": place, "race": race, "date_str": date_str, "data": data,
             "ranked": ranked, "notes": notes, "top_prob": top_prob, "ev_list": ev_list,
             "distortion": distortion, "danger": danger, "odds_move": odds_move,
             "odds_map": odds_map, "orig_exhibit": saved_orig, "boaters": boaters_labels,
             "use_ai": use_ai, "ai_report": ai_report,
+            "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
         }
+        st.session_state["last_result"] = new_res
+        _save_predict_cache(race_key_new, new_res)
+    elif cached_for_current:
+        # 選択した場・レースが既に読込済なら0秒で即表示！
+        st.session_state["last_result"] = cached_for_current
 
     res = st.session_state.get("last_result")
     if not res:
@@ -1463,8 +1559,10 @@ if active_mode == "predict":
                 new_odds = boat_ai.fetch_trifecta_odds(res["date_str"], jcd, res["race"], retries=2, timeout=(8, 20))
                 res["data"] = new_data
                 res["odds_map"] = new_odds
+                res["updated_hm"] = datetime.datetime.now(JST).strftime("%H:%M")
                 recompute_result_with_orig(res, orig_data, ai_weights)
                 res["odds_move"] = analyze_odds_movement(race_key, new_odds)
+                _save_predict_cache(race_key, res)
                 st.rerun()
 
         if odds_move.get("has_prev"):
@@ -1723,6 +1821,7 @@ if active_mode == "predict":
                         )
                         res["ai_report"] = gemini_analyst.ask_gemini(prompt)
                         res["use_ai"] = True
+                        _save_predict_cache(race_key, res)
                     st.rerun()
 
 
@@ -1755,23 +1854,55 @@ elif active_mode == "scanner":
         new_s_date = st.date_input("開催日（変更するとその日の開催場に自動切替）", value=scan_date, key="scan_date")
         scan_date_str = new_s_date.strftime("%Y%m%d")
 
+    scan_cache_key = f"{scan_date_str}_{scan_place}"
+    scan_store = get_shared_cache()["scan"]
+    cached_scan_for_place = scan_store.get(scan_cache_key)
+
+    # すでにスキャン済のレース場一覧を表示
+    scanned_places_today = [
+        k.split("_", 1)[1] for k in scan_store.keys()
+        if k.startswith(f"{scan_date_str}_")
+    ]
+    if scanned_places_today:
+        st.caption("⚡ スキャン済（タップで0秒表示）：" + "・".join(scanned_places_today))
+
+    if cached_scan_for_place:
+        scan_btn_label = f"🔄 {scan_place} {s_start}R〜{s_end}R を最新オッズで再スキャン（読込済）"
+        scan_btn_type = "secondary"
+    else:
+        scan_btn_label = f"🔍 {scan_place} {s_start}R〜{s_end}R のお宝レースを探す"
+        scan_btn_type = "primary"
+
     scan_run = st.button(
-        f"🔍 {scan_place} {s_start}R〜{s_end}R のお宝レースを探す",
-        type="primary",
+        scan_btn_label,
+        type=scan_btn_type,
         use_container_width=True,
     )
 
     if scan_run:
         target_rs = list(range(s_start, s_end + 1))
         found_items, elapsed, cache_hits = run_balanced_scan(
-            scan_date_str, scan_place, target_rs, ai_weights
+            scan_date_str, scan_place, target_rs, ai_weights,
+            force_refresh=bool(cached_scan_for_place),
         )
-        st.session_state["scan_result"] = {
+        new_sr = {
             "place": scan_place, "date_str": scan_date_str, "target_rs": target_rs,
             "items": found_items, "elapsed": elapsed, "cache_hits": cache_hits,
             "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
         }
+        st.session_state["scan_result"] = new_sr
+        scan_store[scan_cache_key] = new_sr
+        _prune_cache(scan_store, 36)
+        _register_scan_items_to_predict_cache(found_items)
         st.session_state.pop("note_pack_result", None)
+        get_shared_cache()["note_pack"].pop(scan_cache_key, None)
+    elif cached_scan_for_place:
+        # この場が既にスキャン済なら0秒で即切替！
+        st.session_state["scan_result"] = cached_scan_for_place
+        if scan_cache_key in get_shared_cache()["note_pack"]:
+            st.session_state["note_pack_result"] = get_shared_cache()["note_pack"][scan_cache_key]
+        else:
+            st.session_state.pop("note_pack_result", None)
 
     sr = st.session_state.get("scan_result")
     if not sr:
@@ -1812,14 +1943,19 @@ elif active_mode == "scanner":
             ):
                 t_rs = sr.get("target_rs") or [it["race"] for it in items]
                 found_items, elapsed, cache_hits = run_balanced_scan(
-                    sr["date_str"], sr["place"], t_rs, ai_weights
+                    sr["date_str"], sr["place"], t_rs, ai_weights, force_refresh=True
                 )
-                st.session_state["scan_result"] = {
+                refreshed_sr = {
                     "place": sr["place"], "date_str": sr["date_str"], "target_rs": t_rs,
                     "items": found_items, "elapsed": elapsed, "cache_hits": cache_hits,
                     "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
                 }
+                s_k = f"{sr['date_str']}_{sr['place']}"
+                st.session_state["scan_result"] = refreshed_sr
+                get_shared_cache()["scan"][s_k] = refreshed_sr
+                _register_scan_items_to_predict_cache(found_items)
                 st.session_state.pop("note_pack_result", None)
+                get_shared_cache()["note_pack"].pop(s_k, None)
                 st.rerun()
 
             # ========================================================
@@ -1920,6 +2056,7 @@ elif active_mode == "scanner":
                         )
                     if np_res.get("ok"):
                         st.session_state["note_pack_result"] = np_res
+                        get_shared_cache()["note_pack"][f"{sr['date_str']}_{sr['place']}"] = np_res
                         st.rerun()
                     else:
                         st.error(f"作成に失敗しました：{np_res.get('error')}")
@@ -1968,16 +2105,23 @@ elif active_mode == "scanner":
                 st.session_state["race_no"] = item_obj["race"]
                 st.session_state.pop(f"chips_pred_{item_obj['date_str']}", None)
                 st.session_state.pop("chips_race_no", None)
-                st.session_state["last_result"] = {
+                r_key = f"{item_obj['date_str']}_{item_obj['place']}_{item_obj['race']}"
+                prev = _get_predict_cache(r_key) or {}
+                jumped = {
                     "place": item_obj["place"], "race": item_obj["race"],
                     "date_str": item_obj["date_str"], "data": item_obj["data"],
                     "ranked": item_obj["ranked"], "notes": item_obj["notes"],
                     "top_prob": item_obj["top_prob"], "ev_list": item_obj["ev_list"],
                     "distortion": item_obj["distortion"], "danger": item_obj["danger"],
                     "odds_move": item_obj["odds_move"], "odds_map": item_obj["odds_map"],
-                    "orig_exhibit": item_obj.get("orig_exhibit", {}),
-                    "boaters": [], "use_ai": False, "ai_report": "",
+                    "orig_exhibit": prev.get("orig_exhibit") or item_obj.get("orig_exhibit", {}),
+                    "boaters": prev.get("boaters", []),
+                    "use_ai": prev.get("use_ai", False),
+                    "ai_report": prev.get("ai_report", ""),
+                    "updated_hm": prev.get("updated_hm") or datetime.datetime.now(JST).strftime("%H:%M"),
                 }
+                st.session_state["last_result"] = jumped
+                _save_predict_cache(r_key, jumped)
                 st.session_state["active_mode"] = "predict"
 
             for idx, it in enumerate(items, start=1):
@@ -2048,9 +2192,28 @@ elif active_mode == "backtest":
 
     stop_on_unfinished = st.toggle("未終了レースが出たら自動ストップ", value=True)
 
+    bt_cache_key = f"{bt_date_str}_{bt_place}"
+    bt_store = get_shared_cache()["backtest"]
+    bt_race_store = get_shared_cache()["bt_race"]
+    cached_bt_for_place = bt_store.get(bt_cache_key)
+
+    bt_places_today = [
+        k.split("_", 1)[1] for k in bt_store.keys()
+        if k.startswith(f"{bt_date_str}_")
+    ]
+    if bt_places_today:
+        st.caption("⚡ 答え合わせ済（タップで0秒表示）：" + "・".join(bt_places_today))
+
+    if cached_bt_for_place:
+        bt_btn_label = f"🔄 {bt_place} {start_r}R〜{end_r}R の最新結果を追記チェック（読込済）"
+        bt_btn_type = "secondary"
+    else:
+        bt_btn_label = f"📊 {bt_place} {start_r}R〜{end_r}R を答え合わせする"
+        bt_btn_type = "primary"
+
     bt_run = st.button(
-        f"📊 {bt_place} {start_r}R〜{end_r}R を答え合わせする",
-        type="primary", use_container_width=True,
+        bt_btn_label,
+        type=bt_btn_type, use_container_width=True,
     )
 
     if bt_run:
@@ -2061,8 +2224,16 @@ elif active_mode == "backtest":
         errors = []
         target_races = list(range(start_r, end_r + 1))
         total_targets = len(target_races)
+        w_sig = json.dumps(ai_weights, sort_keys=True)
 
         for idx_r, rno in enumerate(target_races, start=1):
+            br_key = f"{bt_date_str}_{bt_place}_{rno}_{hash(w_sig)}"
+            cached_r = bt_race_store.get(br_key)
+            if cached_r and cached_r.get("finished"):
+                rows.append(cached_r)
+                prog.progress(idx_r / total_targets)
+                continue
+
             status.info(f"{bt_place} {rno}R を取得中… ({idx_r}/{total_targets})")
             try:
                 ev_res = boat_ai.evaluate_race(
@@ -2070,6 +2241,8 @@ elif active_mode == "backtest":
                 )
                 if ev_res.get("finished"):
                     rows.append(ev_res)
+                    bt_race_store[br_key] = ev_res
+                    _prune_cache(bt_race_store, 240)
                 else:
                     errors.append(f"{rno}R: {ev_res.get('reason', '未終了')}")
                     if stop_on_unfinished:
@@ -2077,16 +2250,21 @@ elif active_mode == "backtest":
             except Exception as e:
                 errors.append(f"{rno}R エラー: {e}")
             prog.progress(idx_r / total_targets)
-            time.sleep(0.3)
+            time.sleep(0.25)
 
         prog.empty()
         status.empty()
 
-        st.session_state["backtest_result"] = {
+        new_bt = {
             "place": bt_place, "date_str": bt_date_str,
             "start_r": start_r, "end_r": end_r, "rows": rows, "errors": errors,
         }
+        st.session_state["backtest_result"] = new_bt
+        bt_store[bt_cache_key] = new_bt
+        _prune_cache(bt_store, 36)
         st.session_state.pop("learn_preview", None)
+    elif cached_bt_for_place:
+        st.session_state["backtest_result"] = cached_bt_for_place
 
     bt = st.session_state.get("backtest_result")
     if not bt:

@@ -66,8 +66,11 @@ HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
         "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/120.0.0.0 Safari/537.36"
-    )
+        "Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
+    "Referer": "https://www.boatrace.jp/",
 }
 
 WEIGHTS_FILE = "ai_weights.json"
@@ -140,11 +143,24 @@ def fetch_soup(url: str, retries: int = 2, timeout=(10, 25)) -> BeautifulSoup:
 def fetch_active_places_safe(date_str: str) -> dict:
     """開催中の全レース場を取得し、全レース中止・順延の会場だけを自動除外して返す"""
     code_to_place = {code: name for name, code in PLACES.items()}
-    url = f"https://www.boatrace.jp/owpc/pc/race/index?hd={date_str}"
+    urls = [
+        f"https://www.boatrace.jp/owpc/pc/race/index?hd={date_str}",
+        f"https://boatrace.jp/owpc/pc/race/index?hd={date_str}",
+    ]
     active = []
     canceled = []
+    soup = None
+    last_err = None
+    for url in urls:
+        try:
+            soup = fetch_soup(url, retries=1, timeout=(8, 15))
+            break
+        except Exception as e:
+            last_err = e
+    if soup is None:
+        print(f"⚠️ 開催場一覧取得エラー({date_str}): {last_err}")
+        return {"active": [], "canceled": []}
     try:
-        soup = fetch_soup(url, retries=2, timeout=(8, 18))
         # 1会場＝1行(tr)単位で判定（複数会場が1つのtbodyにまとまっていても誤除外しない）
         for tr in soup.select("tr"):
             links = tr.select('a[href*="jcd="]')

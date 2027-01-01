@@ -256,15 +256,16 @@ def build_prompt(
 
     race_summary = "\n".join(lines)
 
-    return f"""あなたは競艇（ボートレース）の回収率重視のプロ予想家兼データアナリストです。
-以下の実データ・24場の水質プロファイル・体重差・オリジナル展示（1周/回り足/直線）・壁の厚さ分析・市場オッズの歪みをもとに、シビアかつ具体的な展開予想と最終買い目を出してください。
-※当たらない大穴を無理に煽らず、妙味がなければハッキリ「見送り（ケン）」と判定してください。
-※オリジナル展示データがある場合は、必ず「1周・回り足（出足）・直線（伸び足）」の優劣を展開推理の核にしてください。
-※「2コースの壁の厚さ（F持ち・ST）」と「体重×水質」と「売れすぎ注意の罠」も織り込んでください。
+    return f"""あなたは競艇（ボートレース）の回収率重視のデータアナリスト「ジェミ姉（BOAT AI）」です。
+頼れるお姉さん風の親しみやすい口調（「〜だよ」「〜ね」「〜しようね」）で、専門用語も初心者にもスッと伝わるように噛み砕きつつ、中身はシビアで具体的な展開予想と最終買い目を出してください。
+※当たらない大穴を無理に煽らず、妙味がなければハッキリ「見送り（ケン）」と判定すること。
+※オリジナル展示データがある場合は、必ず「1周・回り足（出足）・直線（伸び足）」の優劣を展開推理の核にすること。
+※「2コースの壁の厚さ（F持ち・ST）」「体重×水質」「売れすぎ注意の罠」も織り込むこと。
+※「絶対当たる」「100%的中」「必ず儲かる」などの煽り表現は禁止。
 
 {race_summary}
 
-以下のフォーマットで簡潔かつ鋭く回答してください：
+以下のフォーマットで簡潔かつわかりやすく回答してください：
 
 1. 【勝負度判定】：S（勝負） / A（狙い目） / B（小額） / 見送り（ケン） と理由を1〜2行で
 2. 【1マーク展開シナリオ】：イン逃げ濃厚か、2コース差し・センターまくり・カド一撃があるか（オリジナル展示の足色・水質・風波・壁の厚さを踏まえて3〜4行で）
@@ -276,11 +277,43 @@ def build_prompt(
 """
 
 
+def _build_candidate_hashtags(place: str, pack_entries: list) -> list:
+    """X告知用の関連ハッシュタグを優先度順に生成（#競艇予想 #場名競艇 #場名◯R ...）"""
+    tags = ["#競艇予想", f"#{place}競艇"]
+    for e in pack_entries:
+        t = f"#{place}{e['race']}R"
+        if t not in tags:
+            tags.append(t)
+    tags.append("#ボートレース予想")
+    return tags
+
+
+def _ensure_x_post_with_hashtags(x_post: str, place: str, pack_entries: list, max_pre_url_chars: int = 114) -> str:
+    """URL追加後も140字以内に収まるよう、関連ハッシュタグ（#場名◯R等）を可能な限り自動で詰め込む"""
+    text = (x_post or "").strip()
+    cand_tags = _build_candidate_hashtags(place, pack_entries)
+
+    # 既存本文に足りないタグを、文字数上限（URL分26文字を残した114文字）以内で追加
+    missing = [t for t in cand_tags if t not in text]
+    if missing:
+        has_hash_line = "#" in text.splitlines()[-1] if text.splitlines() else False
+        for tag in missing:
+            sep = " " if has_hash_line else "\n"
+            candidate = f"{text}{sep}{tag}"
+            if len(candidate) <= max_pre_url_chars:
+                text = candidate
+                has_hash_line = True
+
+    return text
+
+
 def build_note_pack_prompt(place: str, date_str: str, pack_entries: list, budget_yen: int = 1000) -> str:
-    """お宝数レースパック用のnote記事＆X告知文プロンプト（クールなデータ派アナリスト仕様）"""
+    """お宝数レースパック用のnote記事＆X告知文プロンプト（BOAT AI ジェミ姉仕様・関連#自動詰め込み）"""
     d_fmt = f"{int(date_str[4:6])}/{int(date_str[6:])}"
     profile = boat_ai.PLACE_PROFILES.get(place, {})
     race_nums_txt = "・".join(f"{e['race']}R" for e in pack_entries)
+    cand_tags = _build_candidate_hashtags(place, pack_entries)
+    tags_preview = " ".join(cand_tags)
 
     blocks = []
     for e in pack_entries:
@@ -323,13 +356,13 @@ def build_note_pack_prompt(place: str, date_str: str, pack_entries: list, budget
 
     races_detail = "\n\n".join(blocks)
 
-    return f"""あなたは競艇（ボートレース）の「独自AI×期待値（EV）」で割安オッズだけを狙う、クールで信頼感のあるデータアナリストです。
-noteで販売する「{d_fmt} {place} 厳選お宝{len(pack_entries)}レースパック（対象：{race_nums_txt}）」の記事と、X（旧Twitter）用の告知ポスト文を作成してください。
+    return f"""あなたは競艇（ボートレース）の「独自AI×期待値（EV）」で割安オッズだけを狙うデータアナリスト「BOAT AI（ジェミ姉）」です。
+noteで販売する「{d_fmt} {place} お宝厳選{len(pack_entries)}レースパック（対象：{race_nums_txt}）」の記事と、X（旧Twitter）用の告知ポスト文を作成してください。
 
 【キャラクター＆トーンの絶対ルール】
-1. キャラクター：冷静・誠実・データ重視のプロ分析官。ただし専門用語は一般のファンにもスッと伝わるよう噛み砕いて書く。
-2. 禁止表現：「絶対当たる」「100%的中」「爆益確定」「必ず儲かる」などの煽り・詐欺っぽい表現は一切使わない。
-3. 売れるポイント：「AIが弾き出した勝率と、市場オッズのズレ（割安な期待値）」「水質・風・2コースの壁の厚さ」など、プロの根拠を簡潔に見せて納得感を作る。
+1. キャラクター：知的で頼れるお姉さん風の相棒アナリスト（「〜だよ」「〜ね」「〜しようね」）。親しみやすく、専門用語も初心者にもスッと伝わるように噛み砕いて書く。
+2. 禁止表現：「絶対当たる」「100%的中」「爆益確定」「必ず儲かる」などの煽り・詐欺っぽい表現は一切使わない。荒れ水面は潔くカットする誠実なスタンスを貫く。
+3. 売れるポイント：「AIが弾き出した勝率と、市場オッズのズレ（割安な期待値）」「水質・風・2コースの壁の厚さ」など、データに基づく納得感を簡潔に伝える。
 4. 数値は必ず下の実データと完全一致させること（買い目・オッズ・EV・金額を勝手に変えない）。
 
 【対象データ】
@@ -343,15 +376,15 @@ noteで販売する「{d_fmt} {place} 厳選お宝{len(pack_entries)}レース�
 必ず以下の3つの区切りタグを使って出力してください（余計な挨拶や説明は一切書かないこと）。
 
 ===TITLE===
-（noteの記事タイトルを1行だけ。例：【{d_fmt} {place}】AI期待値厳選・お宝{len(pack_entries)}レースパック（{race_nums_txt}））
+（noteの記事タイトルを1行だけ。例：【{d_fmt} {place}】お宝厳選{len(pack_entries)}Rパック（{race_nums_txt}）｜ワンコイン500円）
 ===BODY===
 （noteの本文をそのまま貼れる形で作成。以下の構成にする）
-・冒頭（無料エリア）：挨拶、今日の{place}の水面傾向、今回AIが厳選した{len(pack_entries)}レースの一覧（レース番号・自信度・最大EVのみ記載し、買い目や本命艇は絶対に無料エリアに書かない！）
+・冒頭（無料エリア）：BOAT AIとしての挨拶、今日の{place}の水面傾向、今回AIが厳選した{len(pack_entries)}レースの一覧（レース番号・自信度・最大EVのみ記載し、買い目や本命艇は絶対に無料エリアに書かない！）
 ・「━━━━━━━━━━ ここから有料エリア ━━━━━━━━━━」の区切り線
-・有料エリア：各レースごとに見出しをつけ、「◎○▲印」「1マーク展開シナリオ（2〜3行）」「推奨フォーメーション」「期待値買い目＆¥{budget_yen:,}トリガミ防止配分」「警戒点（1行）」をスッキリ読みやすくまとめる
-・最後：締めのひとこと（「直前のオッズ変動・進入変化をご確認のうえ、舟券購入は無理のない範囲・自己責任でお楽しみください。」）
+・有料エリア：各レースごとに見出しをつけ、「◎○▲印」「1マーク展開シナリオ（2〜3行・お姉さん口調でわかりやすく）」「推奨フォーメーション」「期待値買い目＆¥{budget_yen:,}トリガミ防止配分」「警戒点（1行）」をスッキリ読みやすくまとめる
+・最後：締めのひとこと（「直前の進入とオッズだけ確認して、無理のない範囲で楽しんでね！（※舟券購入は自己責任でお願いします）」）
 ===XPOST===
-（X用の告知ポスト文。URLを後から1行足すため、全体105文字以内で簡潔・クールに。煽りNG。末尾に #競艇予想 #ボートレース予想 #{place}競艇 のハッシュタグを入れる）
+（X用の告知ポスト文。あとからnoteのURLを1行足すため、全体110文字以内でスッキリ書くこと。お姉さん口調で、対象レース「{race_nums_txt}」と「荒れ水面は潔くカット」などの一言を入れ、末尾に次の関連ハッシュタグを文字数に収まる限りしっかり入れること：{tags_preview}）
 """
 
 
@@ -402,13 +435,14 @@ def generate_note_pack(place: str, date_str: str, pack_entries: list, budget_yen
                 d_fmt = f"{int(date_str[4:6])}/{int(date_str[6:])}"
                 r_txt = "・".join(f"{e['race']}R" for e in pack_entries)
 
-                title = m_title.group(1).strip().splitlines()[0] if m_title else f"【{d_fmt} {place}】AI期待値厳選・お宝{len(pack_entries)}レースパック（{r_txt}）"
+                title = m_title.group(1).strip().splitlines()[0] if m_title else f"【{d_fmt} {place}】お宝厳選{len(pack_entries)}Rパック（{r_txt}）｜ワンコイン500円"
                 article_body = m_body.group(1).strip() if m_body else raw_text
-                x_post = (
+                raw_x_post = (
                     m_x.group(1).strip()
                     if m_x
-                    else f"【{d_fmt} {place}】独自AIの期待値分析から割安オッズを厳選したお宝{len(pack_entries)}Rパック（{r_txt}）を公開しました。\n#競艇予想 #ボートレース予想 #{place}競艇"
+                    else f"BOAT AIだよ🚤\n{d_fmt} {place}「お宝厳選{len(pack_entries)}Rパック（{r_txt}）」公開したよ✨\n荒れ水面は潔くカット！続きはnoteでね👇"
                 )
+                x_post = _ensure_x_post_with_hashtags(raw_x_post, place, pack_entries)
 
                 return {
                     "ok": True,

@@ -185,6 +185,109 @@ def save_weights(weights: dict, filepath: str = WEIGHTS_FILE) -> bool:
 
 
 # ============================================================
+# オリジナル展示データ（1周・まわり足・直線）正規化＆評価
+# ============================================================
+def normalize_orig_exhibit(orig_exhibit: dict = None) -> dict:
+    """キーを整数(1〜6)に統一し、安全な範囲の数値だけを抽出する"""
+    clean = {}
+    if not isinstance(orig_exhibit, dict):
+        return clean
+
+    ranges = {
+        "isshu": (20.0, 50.0),
+        "mawari": (2.0, 15.0),
+        "chokusen": (2.0, 15.0),
+    }
+
+    for k, vals in orig_exhibit.items():
+        try:
+            b_num = int(k)
+        except Exception:
+            continue
+        if not (1 <= b_num <= 6) or not isinstance(vals, dict):
+            continue
+
+        entry = {}
+        for field, (lo, hi) in ranges.items():
+            raw_v = vals.get(field)
+            v = None
+            if raw_v is not None and raw_v != "":
+                try:
+                    fv = float(raw_v)
+                    if lo <= fv <= hi:
+                        v = round(fv, 2)
+                except Exception:
+                    pass
+            entry[field] = v
+        if any(entry[f] is not None for f in ("isshu", "mawari", "chokusen")):
+            clean[b_num] = entry
+    return clean
+
+
+def evaluate_orig_exhibit_tags(orig_clean: dict) -> dict:
+    """各艇の1周・まわり足・直線から見やすい評価タグを自動生成"""
+    if not orig_clean:
+        return {}
+
+    def _stats(field):
+        vals = [d[field] for d in orig_clean.values() if d.get(field) is not None]
+        if len(vals) < 2:
+            return None, None
+        return sum(vals) / len(vals), min(vals)
+
+    avg_i, best_i = _stats("isshu")
+    avg_m, best_m = _stats("mawari")
+    avg_c, best_c = _stats("chokusen")
+
+    out = {}
+    for b_num in range(1, 7):
+        d = orig_clean.get(b_num, {})
+        vi = d.get("isshu")
+        vm = d.get("mawari")
+        vc = d.get("chokusen")
+
+        tags = []
+        if vi is not None and best_i is not None and vi <= best_i + 0.01:
+            tags.append("🥇 1周最速")
+        elif vi is not None and avg_i is not None and (avg_i - vi) >= 0.12:
+            tags.append("⚡ 1周良好")
+
+        if vc is not None and best_c is not None and vc <= best_c + 0.01:
+            tags.append("🚀 伸び足◎")
+        elif vc is not None and avg_c is not None and (avg_c - vc) >= 0.06:
+            tags.append("伸び良好")
+
+        if vm is not None and best_m is not None and vm <= best_m + 0.01:
+            tags.append("🌀 回り足◎")
+        elif vm is not None and avg_m is not None and (avg_m - vm) >= 0.06:
+            tags.append("回り足良")
+
+        if not tags:
+            # 全体的に遅い場合は弱め表示
+            slow_cnt = 0
+            if vi is not None and avg_i is not None and (vi - avg_i) >= 0.15:
+                slow_cnt += 1
+            if vm is not None and avg_m is not None and (vm - avg_m) >= 0.08:
+                slow_cnt += 1
+            if vc is not None and avg_c is not None and (vc - avg_c) >= 0.08:
+                slow_cnt += 1
+            label = "やや劣勢" if slow_cnt >= 2 else "普通"
+        else:
+            label = "・".join(tags[:2])
+
+        out[b_num] = {
+            "isshu": vi,
+            "mawari": vm,
+            "chokusen": vc,
+            "label": label,
+            "is_best_isshu": (vi is not None and best_i is not None and vi <= best_i + 0.01),
+            "is_best_mawari": (vm is not None and best_m is not None and vm <= best_m + 0.01),
+            "is_best_chokusen": (vc is not None and best_c is not None and vc <= best_c + 0.01),
+        }
+    return out
+
+
+# ============================================================
 # 公式データ取得（出走表・直前情報・体重・気象・オッズ・結果）
 # ============================================================
 def parse_racelist(date: str, jcd: str, race: int) -> dict:
@@ -264,7 +367,6 @@ def parse_racelist(date: str, jcd: str, race: int) -> dict:
 
 
 def classify_wind_direction(wind_code: int) -> str:
-    """boatrace公式の風向きコード(is-wind1〜17)を追い風・向かい風・横風に分類"""
     if wind_code == 17:
         return "無風"
     if wind_code in (11, 12, 13, 14, 15):
@@ -291,13 +393,11 @@ def parse_beforeinfo(date: str, jcd: str, race: int) -> dict:
         if len(tds) < 8:
             continue
 
-        # 選手の当日体重（kg）＋調整重量を安全に取得
         weight_txt = tds[3].get_text(strip=True)
         weight_val = parse_float(weight_txt)
         if weight_val is not None and not (38.0 <= weight_val <= 75.0):
             weight_val = None
         if weight_val is not None and len(trs) >= 3:
-            # 3行目の最初のセルに調整重量（例: 0.5 / 1.0）が入ることがある
             adj_td = trs[2].find("td")
             if adj_td:
                 adj_val = parse_float(adj_td.get_text(strip=True))
@@ -436,7 +536,6 @@ def extract_trifecta_from_block(block) -> list:
 
 
 def parse_raceresult(date: str, jcd: str, race: int) -> dict:
-    """公式レース結果ページから3連単の確定組番・払戻金を取得する"""
     url = f"https://boatrace.jp/owpc/pc/race/raceresult?rno={race}&jcd={jcd}&hd={date}"
     try:
         soup = fetch_soup(url)
@@ -489,7 +588,6 @@ def suji_factor(
     makuri_bias: float = 1.0,
     rough_water: bool = False,
 ) -> float:
-    """競艇特有の『展開のスジ（コース連動）』＋場別まくり傾向＋荒れ水面ヒモ荒れ補正"""
     base = 1.0
     if c1 == 1:
         if c2 in (2, 3):
@@ -533,7 +631,7 @@ def suji_factor(
 
 
 # ============================================================
-# 24場水質×風波×体重×壁の厚さ・まくり検知＋2段階スコア計算
+# 24場水質×風波×体重×オリジナル展示（1周・回り足・直線）スコア計算
 # ============================================================
 def extract_weather_metrics(weather: dict) -> dict:
     wind_speed = 0.0
@@ -561,9 +659,17 @@ def extract_weather_metrics(weather: dict) -> dict:
     }
 
 
-def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) -> tuple:
+def score_boats(
+    data: dict,
+    boaters_picks: list = None,
+    weights: dict = None,
+    orig_exhibit: dict = None,
+) -> tuple:
     boaters_picks = boaters_picks or []
     w = sanitize_weights(weights)
+    orig_clean = normalize_orig_exhibit(orig_exhibit)
+    orig_tags = evaluate_orig_exhibit_tags(orig_clean)
+
     boats = data["boats"]
     place = data.get("place", "")
     profile = PLACE_PROFILES.get(
@@ -583,6 +689,15 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
     weight_vals = [b["weight"] for b in boats if b.get("weight") is not None]
     avg_weight = sum(weight_vals) / len(weight_vals) if weight_vals else None
 
+    # オリジナル展示タイムの平均値を事前計算
+    def _orig_avg(field):
+        vals = [d[field] for d in orig_clean.values() if d.get(field) is not None]
+        return (sum(vals) / len(vals)) if len(vals) >= 2 else None
+
+    avg_isshu = _orig_avg("isshu")
+    avg_mawari = _orig_avg("mawari")
+    avg_chokusen = _orig_avg("chokusen")
+
     wm = extract_weather_metrics(data.get("weather", {}))
     wind_speed = wm["wind_speed"]
     wave_height = wm["wave_height"]
@@ -595,7 +710,6 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
     if profile["note"]:
         notes.append(f"水面特性（{place}・{water_type}）：{profile['note']}")
 
-    # 気象コンディションによる展開メモ
     if wind_speed >= 5.0:
         dir_txt = f"・{wind_dir}" if wind_dir else ""
         notes.append(f"強風注意（風速 {wind_speed:.0f}m{dir_txt}）：イン信頼度ダウン・センター＆外枠ヒモ警戒")
@@ -607,7 +721,6 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
     if wave_height >= 5.0:
         notes.append(f"高波警戒（波高 {wave_height:.0f}cm）：荒れ水面につきA1・地元巧者＆安定体重を重視")
 
-    # 気温×モーター出力の相性補正
     temp_motor_boost = 1.0
     if air_temp is not None:
         if air_temp <= 14.0:
@@ -617,7 +730,7 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
             temp_motor_boost = 1.0 + 0.10 * w_mult
             notes.append(f"高温水面（気温 {air_temp:.1f}℃）：全体的に出足低下→上位モーターの差が出やすい")
 
-    # コース別の並びを把握して「壁の厚さ」「カドまくり気配」を事前分析
+    # コース並び＆壁の厚さ＆まくり気配（オリジナル直線タイムも連動！）
     course_to_boat = {}
     for b in boats:
         c = b.get("st_course") or b["boat"]
@@ -643,12 +756,34 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
         ab_tilt = ab.get("tilt") or 0.0
         fast_ex = (ab_ex is not None and avg_ex is not None and (avg_ex - ab_ex) >= 0.04)
         fast_st = (ab_st <= 0.15) or (ab_ex_st is not None and ab_ex_st <= 0.10) or ab_is_f
-        if (wall_weak and (fast_ex or fast_st or ab_tilt >= 0.5)) or (fast_ex and fast_st):
+
+        # オリジナル展示で直線が抜群に速い場合もまくり警戒に連動
+        ab_orig = orig_clean.get(ab["boat"], {})
+        fast_chokusen = (
+            ab_orig.get("chokusen") is not None
+            and avg_chokusen is not None
+            and (avg_chokusen - ab_orig["chokusen"]) >= 0.06
+        )
+
+        if (wall_weak and (fast_ex or fast_st or fast_chokusen or ab_tilt >= 0.5)) or (fast_ex and fast_st) or (fast_chokusen and fast_st):
             makuri_attackers.add(ab["boat"])
 
     if wall_weak and makuri_attackers:
         atk_txt = "・".join(f"{n}号艇" for n in sorted(makuri_attackers))
         notes.append(f"🔥 壁うす＆まくり警戒：2コース壁薄め→{atk_txt}の一撃＆外連動に注意")
+
+    # オリジナル展示の総合ハイライトメモ
+    if orig_clean:
+        orig_highlights = []
+        for b_no, tinfo in orig_tags.items():
+            if tinfo["is_best_isshu"]:
+                orig_highlights.append(f"{b_no}号艇が1周最速({tinfo['isshu']:.2f})")
+            if tinfo["is_best_chokusen"]:
+                orig_highlights.append(f"{b_no}号艇が直線最速({tinfo['chokusen']:.2f})")
+            if tinfo["is_best_mawari"]:
+                orig_highlights.append(f"{b_no}号艇が回り足最速({tinfo['mawari']:.2f})")
+        if orig_highlights:
+            notes.append("📸 オリジナル展示反映：" + " ／ ".join(orig_highlights[:3]))
 
     results = []
     place_bonus_map = {}
@@ -660,7 +795,7 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
         if b.get("st_course") and b["st_course"] != boat_num:
             notes.append(f"進入変化：{boat_num}号艇が {course}コース進入（展示）")
 
-        # 1. コース点＋24場クセ＋気象（風速・風向・波高）補正
+        # 1. コース点＋24場クセ＋気象補正
         if course == 1:
             course_score = in_base
             if wind_speed >= 5.0:
@@ -688,7 +823,7 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
             if boat_num in makuri_attackers:
                 course_score += 1.9 * w["st_mult"]
 
-        # 2. 選手実力（全国勝率・当地勝率・級別＋2連率）＋荒れ水面操縦力
+        # 2. 選手実力（全国・当地・級別・2連率）
         nat_win = b.get("nat_win") if b.get("nat_win") is not None else 5.0
         loc_win = b.get("loc_win") if b.get("loc_win") is not None else nat_win
         if loc_win == 0.0:
@@ -708,12 +843,10 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
             if loc_win >= nat_win + 0.4:
                 skill_score += 1.0 * w_mult
 
-        # 2・3着（ヒモ）の絡みやすさ補正係数（2連率が高い選手は2・3着で強い）
         ren2_blend = nat_2ren * 0.7 + loc_2ren * 0.3
         place_mult = max(0.86, min(1.18, 1.0 + (ren2_blend - 34.0) * 0.0055))
-        place_bonus_map[boat_num] = place_mult
 
-        # 3. モーター＆展示タイム（気温との相性を掛け合わせ）
+        # 3. モーター＆展示タイム
         motor_2ren = b.get("motor_2ren") if b.get("motor_2ren") is not None else 33.0
         motor_score = motor_2ren * 0.20 * w["motor_mult"] * temp_motor_boost
         if air_temp is not None and air_temp >= 28.0 and motor_2ren < 30.0:
@@ -735,16 +868,42 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
         if parts and parts not in ("なし", "-"):
             notes.append(f"部品交換あり：{boat_num}号艇（{parts}）")
 
+        # 3.5 オリジナル展示データ（1周・まわり足・直線）の精密スコア加算
+        orig_score = 0.0
+        ob = orig_clean.get(boat_num)
+        if ob:
+            vi = ob.get("isshu")
+            vm = ob.get("mawari")
+            vc = ob.get("chokusen")
+
+            if vi is not None and avg_isshu is not None:
+                isshu_pt = max(-4.5, min(4.5, (avg_isshu - vi) * 14.0))
+                orig_score += isshu_pt
+
+            if vm is not None and avg_mawari is not None:
+                mawari_coef = 1.18 if course in (1, 2) else 1.0
+                mawari_pt = max(-3.5, min(3.5, (avg_mawari - vm) * 28.0 * mawari_coef))
+                orig_score += mawari_pt
+                # 回り足が良い選手は2・3着の道中戦でも強い
+                place_mult *= max(0.92, min(1.12, 1.0 + (avg_mawari - vm) * 0.65))
+
+            if vc is not None and avg_chokusen is not None:
+                choku_coef = 1.22 if course in (3, 4) else 1.0
+                choku_pt = max(-3.5, min(3.5, (avg_chokusen - vc) * 28.0 * choku_coef))
+                orig_score += choku_pt
+
+            orig_score *= w["motor_mult"]
+
+        place_bonus_map[boat_num] = place_mult
+
         # 4. 体重×水質×風波バランス補正
         weight_score = 0.0
         wt = b.get("weight")
         if wt is not None and avg_weight is not None:
-            diff_w = avg_weight - wt  # 軽いほどプラス
+            diff_w = avg_weight - wt
             if rough_water:
-                # 荒れ水面は軽すぎると跳ねやすく、重めが安定
                 weight_score = max(-1.5, min(1.5, -diff_w * 0.20 * w["weight_mult"]))
             elif water_type == "淡水":
-                # 淡水・穏やか水面は軽量選手が伸びやすい
                 weight_score = max(-2.4, min(2.4, diff_w * 0.45 * w["weight_mult"]))
                 if diff_w >= 3.0:
                     notes.append(f"淡水×軽量アドバンテージ：{boat_num}号艇（{wt:.1f}kg / 平均比-{diff_w:.1f}kg）")
@@ -781,7 +940,16 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
             rank = boaters_picks.index(boat_num)
             boaters_bonus = [6.0, 3.8, 2.2, 1.2, 0.8, 0.4][min(rank, 5)]
 
-        total = course_score + skill_score + motor_score + ex_score + weight_score + st_score + boaters_bonus
+        total = (
+            course_score
+            + skill_score
+            + motor_score
+            + ex_score
+            + orig_score
+            + weight_score
+            + st_score
+            + boaters_bonus
+        )
         results.append({
             "boat": boat_num,
             "name": b["name"],
@@ -790,11 +958,12 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
             "motor": motor_2ren,
             "weight": wt,
             "ex_time": ex_t,
+            "orig_label": orig_tags.get(boat_num, {}).get("label", ""),
+            "orig_bonus": round(orig_score, 2),
             "score": round(total, 2),
             "boaters_boost": boaters_bonus,
         })
 
-    # 2段階確率モデル（1着＝win_weights ／ 2・3着＝place_weights＋展開スジ）
     temperature = w["temperature"]
     max_s = max(r["score"] for r in results)
     win_weights = {r["boat"]: math.exp((r["score"] - max_s) / temperature) for r in results}
@@ -928,7 +1097,6 @@ def evaluate_race(
     bet_unit: int = 100,
     weights: dict = None,
 ) -> dict:
-    """1レース分の終了結果とAI買い目を照合して収支＋学習用データを返す"""
     res_info = parse_raceresult(date, jcd, race)
     if not res_info.get("finished"):
         return {"race": race, "finished": False, "reason": res_info.get("reason", "")}
@@ -1072,7 +1240,6 @@ def _evaluate_weights_on_records(race_records: list, w: dict, bet_unit: int = 10
 
 
 def train_weights_from_races(race_records: list, current_weights: dict = None) -> dict:
-    """終了レース群から座標探索で重みを安全にチューニングする"""
     base_w = sanitize_weights(current_weights)
     before_metrics = _evaluate_weights_on_records(race_records, base_w)
 
@@ -1161,7 +1328,7 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
 
 def main():
     today_str = datetime.datetime.now().strftime("%Y%m%d")
-    parser = argparse.ArgumentParser(description="競艇AI Ver.4（24場水質＋体重＋壁まくり検知＋自律学習）")
+    parser = argparse.ArgumentParser(description="競艇AI Ver.5（オリジナル展示スクショ対応＋24場水質＋自律学習）")
     parser.add_argument("--place", required=True, help="開催場 (例: 平和島)")
     parser.add_argument("--race", required=True, type=int, help="レース番号 (1〜12)")
     parser.add_argument("--date", default=today_str, help=f"開催日 YYYYMMDD (省略時は今日: {today_str})")

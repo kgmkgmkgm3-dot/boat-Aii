@@ -43,6 +43,8 @@ if "budget_yen" not in st.session_state:
     st.session_state["budget_yen"] = 1000
 if "odds_snapshots" not in st.session_state:
     st.session_state["odds_snapshots"] = {}
+if "orig_exhibit_store" not in st.session_state:
+    st.session_state["orig_exhibit_store"] = {}
 
 place_names = list(boat_ai.PLACES.keys())
 code_to_place = {code: name for name, code in boat_ai.PLACES.items()}
@@ -84,65 +86,38 @@ html, body, [class*="css"] {
     max-width: 680px;
 }
 
-/* ウィンチケット風ダーク＆エメラルド配色 */
 .brand-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    display: flex; align-items: center; justify-content: space-between;
     padding: 2px 2px 11px 2px;
     border-bottom: 1px solid rgba(148, 163, 184, 0.18);
     margin-bottom: 11px;
 }
-.brand-title {
-    font-size: 21px;
-    font-weight: 900;
-    letter-spacing: 0.05em;
-    color: #FFFFFF;
-}
+.brand-title { font-size: 21px; font-weight: 900; letter-spacing: 0.05em; color: #FFFFFF; }
 .brand-accent { color: #00E5C3; }
 .brand-tag {
-    font-size: 11px;
-    font-weight: 800;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(0, 229, 195, 0.14);
-    color: #5EEAD4;
+    font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+    background: rgba(0, 229, 195, 0.14); color: #5EEAD4;
     border: 1px solid rgba(0, 229, 195, 0.38);
 }
 
-/* ボタン全般 */
 .stButton > button {
-    border-radius: 11px;
-    font-weight: 800;
-    font-size: 13.5px;
-    min-height: 41px;
-    background-color: #161F33;
-    color: #E2E8F0;
-    border: 1px solid rgba(148, 163, 184, 0.28);
-    transition: all 0.14s ease;
+    border-radius: 11px; font-weight: 800; font-size: 13.5px; min-height: 41px;
+    background-color: #161F33; color: #E2E8F0;
+    border: 1px solid rgba(148, 163, 184, 0.28); transition: all 0.14s ease;
 }
 .stButton > button:hover {
-    background-color: #1F2C47;
-    border-color: rgba(0, 229, 195, 0.6);
-    color: #FFFFFF;
+    background-color: #1F2C47; border-color: rgba(0, 229, 195, 0.6); color: #FFFFFF;
 }
 .stButton > button[kind="primary"] {
     background: linear-gradient(135deg, #00C6A7 0%, #0EA5E9 100%);
-    color: #06131F;
-    font-weight: 900;
-    border: none;
+    color: #06131F; font-weight: 900; border: none;
     box-shadow: 0 4px 16px rgba(0, 198, 167, 0.32);
 }
-.stButton > button[kind="primary"]:hover {
-    filter: brightness(1.08);
-    color: #06131F;
-}
+.stButton > button[kind="primary"]:hover { filter: brightness(1.08); color: #06131F; }
 
 .stLinkButton > a {
-    border-radius: 11px !important;
-    font-weight: 800 !important;
-    background: #161F33 !important;
-    border: 1px solid rgba(0, 229, 195, 0.4) !important;
+    border-radius: 11px !important; font-weight: 800 !important;
+    background: #161F33 !important; border: 1px solid rgba(0, 229, 195, 0.4) !important;
     color: #5EEAD4 !important;
 }
 
@@ -150,64 +125,38 @@ div[data-baseweb="select"] > div,
 div[data-baseweb="input"] > div {
     background-color: #161F33 !important;
     border-color: rgba(148, 163, 184, 0.32) !important;
-    color: #FFFFFF !important;
-    border-radius: 10px !important;
+    color: #FFFFFF !important; border-radius: 10px !important;
 }
 
 .panel-label {
-    font-size: 12px;
-    font-weight: 800;
-    color: #5EEAD4;
-    margin: 12px 0 6px 2px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    font-size: 12px; font-weight: 800; color: #5EEAD4; margin: 12px 0 6px 2px;
+    display: flex; align-items: center; justify-content: space-between;
 }
 .panel-sub { font-size: 11px; color: #94A3B8; font-weight: 600; }
 .sec-label {
-    font-size: 12px;
-    font-weight: 800;
-    color: #E2E8F0;
-    margin: 15px 0 8px 2px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    font-size: 12px; font-weight: 800; color: #E2E8F0; margin: 15px 0 8px 2px;
+    display: flex; align-items: center; justify-content: space-between;
 }
 .sec-sub { font-size: 11px; color: #94A3B8; font-weight: 600; }
 
 .stTabs [data-baseweb="tab-list"] {
-    gap: 6px;
-    background: #111827;
-    padding: 5px;
-    border-radius: 12px;
+    gap: 6px; background: #111827; padding: 5px; border-radius: 12px;
     border: 1px solid rgba(148, 163, 184, 0.2);
 }
 .stTabs [data-baseweb="tab"] {
-    flex: 1;
-    border-radius: 9px;
-    padding: 9px 8px;
-    font-size: 13px;
-    font-weight: 800;
-    color: #94A3B8;
-    justify-content: center;
+    flex: 1; border-radius: 9px; padding: 9px 8px;
+    font-size: 13px; font-weight: 800; color: #94A3B8; justify-content: center;
 }
-.stTabs [aria-selected="true"] {
-    background: #1E293B !important;
-    color: #00E5C3 !important;
-}
+.stTabs [aria-selected="true"] { background: #1E293B !important; color: #00E5C3 !important; }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
 /* レースヘッダー */
 .race-hero {
     background: linear-gradient(180deg, #17223B 0%, #111827 100%);
     border: 1px solid rgba(148, 163, 184, 0.24);
-    border-radius: 14px;
-    padding: 14px 16px;
-    margin: 12px 0 10px 0;
+    border-radius: 14px; padding: 14px 16px; margin: 12px 0 10px 0;
 }
-.race-hero-top {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-}
+.race-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .race-hero-name { font-size: 21px; font-weight: 900; color: #FFFFFF; }
 .race-hero-date { font-size: 12px; color: #94A3B8; font-weight: 700; }
 .race-hero-sub { font-size: 12px; color: #94A3B8; margin-top: 2px; }
@@ -217,37 +166,56 @@ div[data-baseweb="input"] > div {
     background: rgba(148, 163, 184, 0.14); color: #E2E8F0;
     border: 1px solid rgba(148, 163, 184, 0.22);
 }
-.info-chip-ok {
-    background: rgba(0, 229, 195, 0.15); color: #5EEAD4;
-    border-color: rgba(0, 229, 195, 0.4);
-}
-.info-chip-warn {
-    background: rgba(245, 158, 11, 0.18); color: #FDE68A;
-    border-color: rgba(245, 158, 11, 0.4);
-}
-.info-chip-boost {
-    background: rgba(56, 189, 248, 0.18); color: #BAE6FD;
-    border-color: rgba(56, 189, 248, 0.4);
-}
+.info-chip-ok { background: rgba(0, 229, 195, 0.15); color: #5EEAD4; border-color: rgba(0, 229, 195, 0.4); }
+.info-chip-warn { background: rgba(245, 158, 11, 0.18); color: #FDE68A; border-color: rgba(245, 158, 11, 0.4); }
+.info-chip-boost { background: rgba(56, 189, 248, 0.18); color: #BAE6FD; border-color: rgba(56, 189, 248, 0.4); }
 
-/* 絶対見送りセンサー（信号機バナー） */
-.danger-banner {
-    border-radius: 13px;
-    padding: 12px 15px;
-    margin-bottom: 10px;
+/* 📸 オリジナル展示スクショ解析テーブルカード（完成イメージ再現） */
+.orig-card {
+    background: linear-gradient(180deg, #16233B 0%, #11192B 100%);
+    border: 1.5px solid rgba(0, 229, 195, 0.48);
+    border-radius: 14px;
+    padding: 13px 14px;
+    margin: 10px 0 12px 0;
 }
-.danger-red {
-    background: linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, #1C131C 75%);
-    border: 1.5px solid rgba(239, 68, 68, 0.65);
+.orig-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 9px;
 }
-.danger-yellow {
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, #1B1B15 75%);
-    border: 1.5px solid rgba(245, 158, 11, 0.55);
+.orig-title { font-size: 14px; font-weight: 900; color: #FFFFFF; }
+.orig-done {
+    font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+    background: rgba(0, 229, 195, 0.18); color: #5EEAD4;
 }
-.danger-green {
-    background: linear-gradient(135deg, rgba(0, 229, 195, 0.13) 0%, #122126 75%);
-    border: 1px solid rgba(0, 229, 195, 0.4);
+.orig-table {
+    width: 100%; border-collapse: collapse; font-size: 12px;
 }
+.orig-table th {
+    color: #94A3B8; font-weight: 700; text-align: center;
+    padding: 5px 3px; border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+    font-size: 11px;
+}
+.orig-table th:first-child { text-align: left; }
+.orig-table td {
+    padding: 6px 3px; text-align: center; color: #E2E8F0;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    font-weight: 700;
+}
+.orig-table td:first-child { text-align: left; }
+.orig-best { color: #FCD34D !important; font-weight: 900 !important; }
+.orig-eval-pill {
+    display: inline-block; font-size: 10.5px; font-weight: 800;
+    padding: 2px 6px; border-radius: 5px;
+    background: rgba(0, 229, 195, 0.15); color: #5EEAD4;
+    white-space: nowrap;
+}
+.orig-eval-plain { color: #94A3B8; font-size: 11px; font-weight: 600; }
+
+/* 絶対見送りセンサー */
+.danger-banner { border-radius: 13px; padding: 12px 15px; margin-bottom: 10px; }
+.danger-red { background: linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, #1C131C 75%); border: 1.5px solid rgba(239, 68, 68, 0.65); }
+.danger-yellow { background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, #1B1B15 75%); border: 1.5px solid rgba(245, 158, 11, 0.55); }
+.danger-green { background: linear-gradient(135deg, rgba(0, 229, 195, 0.13) 0%, #122126 75%); border: 1px solid rgba(0, 229, 195, 0.4); }
 .danger-title { font-size: 14px; font-weight: 900; margin-bottom: 4px; }
 .danger-red .danger-title { color: #FCA5A5; }
 .danger-yellow .danger-title { color: #FDE68A; }
@@ -259,9 +227,7 @@ div[data-baseweb="input"] > div {
 .radar-box {
     background: linear-gradient(135deg, rgba(249, 115, 22, 0.16) 0%, #141D30 75%);
     border: 1.5px solid rgba(249, 115, 22, 0.55);
-    border-radius: 13px;
-    padding: 12px 15px;
-    margin: 10px 0 12px 0;
+    border-radius: 13px; padding: 12px 15px; margin: 10px 0 12px 0;
 }
 .radar-title { font-size: 13.5px; font-weight: 900; color: #FDBA74; margin-bottom: 6px; }
 .radar-item {
@@ -285,18 +251,10 @@ div[data-baseweb="input"] > div {
 .wt-verdict {
     background: linear-gradient(135deg, #142638 0%, #111827 75%);
     border: 1.5px solid rgba(0, 229, 195, 0.45);
-    border-radius: 14px;
-    padding: 14px 16px;
-    margin-bottom: 10px;
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
 }
-.wt-verdict-head {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; margin-bottom: 10px;
-}
-.conf-badge {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 13px; font-weight: 900; padding: 4px 11px; border-radius: 8px;
-}
+.wt-verdict-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.conf-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 900; padding: 4px 11px; border-radius: 8px; }
 .conf-s { background: linear-gradient(135deg, #F59E0B, #EF4444); color: #FFFFFF; }
 .conf-a { background: #00E5C3; color: #06131F; }
 .conf-b { background: #38BDF8; color: #06131F; }
@@ -310,154 +268,71 @@ div[data-baseweb="input"] > div {
 .wt-lbl { font-size: 12px; font-weight: 700; color: #94A3B8; }
 .wt-val { font-size: 14px; font-weight: 800; color: #FFFFFF; text-align: right; }
 
-/* 予想印＆艇番バッジ */
+/* バッジ類 */
 .boat-badge {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 30px; height: 30px; border-radius: 8px; font-weight: 900;
-    font-size: 15px; line-height: 1; flex-shrink: 0;
+    width: 30px; height: 30px; border-radius: 8px; font-weight: 900; font-size: 15px; line-height: 1; flex-shrink: 0;
 }
 .boat-badge-sm {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 24px; height: 24px; border-radius: 6px; font-weight: 900;
-    font-size: 13px; line-height: 1; flex-shrink: 0;
+    width: 23px; height: 23px; border-radius: 6px; font-weight: 900; font-size: 12.5px; line-height: 1; flex-shrink: 0;
 }
 .mark-pill {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 28px; height: 28px; border-radius: 999px;
-    font-size: 16px; font-weight: 900; flex-shrink: 0;
+    width: 28px; height: 28px; border-radius: 999px; font-size: 16px; font-weight: 900; flex-shrink: 0;
 }
 
 /* 出走表カード */
-.wt-racer {
-    background: #141D30;
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    border-radius: 12px;
-    padding: 10px 12px;
-    margin-bottom: 7px;
-}
-.wt-racer-honmei {
-    border-color: rgba(255, 59, 107, 0.55);
-    background: linear-gradient(135deg, rgba(255, 59, 107, 0.09) 0%, #141D30 65%);
-}
+.wt-racer { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px; padding: 10px 12px; margin-bottom: 7px; }
+.wt-racer-honmei { border-color: rgba(255, 59, 107, 0.55); background: linear-gradient(135deg, rgba(255, 59, 107, 0.09) 0%, #141D30 65%); }
 .wt-racer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wt-racer-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.racer-name {
-    font-size: 15px; font-weight: 800; color: #FFFFFF;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.class-tag {
-    font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
-    background: rgba(148, 163, 184, 0.2); color: #E2E8F0; margin-left: 5px;
-    vertical-align: middle;
-}
+.racer-name { font-size: 15px; font-weight: 800; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.class-tag { font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: rgba(148, 163, 184, 0.2); color: #E2E8F0; margin-left: 5px; vertical-align: middle; }
 .class-a1 { background: rgba(245, 158, 11, 0.24); color: #FDE68A; }
 .wt-kg { font-size: 10.5px; color: #94A3B8; font-weight: 700; margin-left: 5px; }
 .boost-dot { font-size: 10.5px; font-weight: 800; color: #38BDF8; margin-left: 4px; }
 .prob-val { font-size: 18px; font-weight: 900; color: #FFFFFF; line-height: 1.05; }
 .score-sub { font-size: 11px; color: #94A3B8; font-weight: 600; }
 
-.bar-track {
-    width: 100%; height: 4px; border-radius: 999px;
-    background: rgba(148, 163, 184, 0.16); margin: 7px 0 6px 0; overflow: hidden;
-}
-.bar-fill {
-    height: 100%; border-radius: 999px;
-    background: linear-gradient(90deg, #00E5C3 0%, #38BDF8 100%);
-}
-.metrics-grid {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
-    font-size: 11.5px; color: #94A3B8;
-}
+.bar-track { width: 100%; height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.16); margin: 7px 0 6px 0; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #00E5C3 0%, #38BDF8 100%); }
+.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; font-size: 11.5px; color: #94A3B8; }
 .metrics-grid b { color: #F8FAFC; font-weight: 800; }
 
-/* 資金配分カード */
+/* 資金配分＆買い目 */
 .alloc-summary {
-    background: #141D30;
-    border: 1px solid rgba(0, 229, 195, 0.35);
-    border-radius: 12px;
-    padding: 12px 14px;
-    margin: 8px 0 10px 0;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    text-align: center;
+    background: #141D30; border: 1px solid rgba(0, 229, 195, 0.35); border-radius: 12px;
+    padding: 12px 14px; margin: 8px 0 10px 0;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;
 }
 .alloc-k { font-size: 11px; color: #94A3B8; font-weight: 700; }
 .alloc-v { font-size: 16px; color: #FFFFFF; font-weight: 900; margin-top: 2px; }
 .alloc-v-pos { color: #00E5C3; }
 
-.bet-card {
-    background: #141D30;
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    border-radius: 12px;
-    padding: 11px 13px;
-    margin-bottom: 8px;
-}
-.bet-card-ev {
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, #141D30 75%);
-    border: 1.5px solid rgba(245, 158, 11, 0.52);
-}
-.bet-card-trap {
-    background: linear-gradient(135deg, rgba(239, 68, 68, 0.13) 0%, #141D30 75%);
-    border: 1px solid rgba(239, 68, 68, 0.42);
-}
+.bet-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; }
+.bet-card-ev { background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, #141D30 75%); border: 1.5px solid rgba(245, 158, 11, 0.52); }
+.bet-card-trap { background: linear-gradient(135deg, rgba(239, 68, 68, 0.13) 0%, #141D30 75%); border: 1px solid rgba(239, 68, 68, 0.42); }
 .bet-row-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.bet-row-alloc {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    margin-top: 8px; padding-top: 7px;
-    border-top: 1px dashed rgba(148, 163, 184, 0.18);
-    font-size: 12.5px;
-}
-.stake-pill {
-    background: #00E5C3; color: #06131F; font-weight: 900;
-    padding: 2px 10px; border-radius: 6px; font-size: 13px;
-}
+.bet-row-alloc { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed rgba(148, 163, 184, 0.18); font-size: 12.5px; }
+.stake-pill { background: #00E5C3; color: #06131F; font-weight: 900; padding: 2px 10px; border-radius: 6px; font-size: 13px; }
 .payout-ok { color: #5EEAD4; font-weight: 800; }
 .payout-ng { color: #FCA5A5; font-weight: 800; }
-
 .bet-odds { font-size: 16.5px; font-weight: 900; color: #FFFFFF; }
 .bet-prob { font-size: 11.5px; color: #CBD5E1; margin-top: 2px; }
-.ev-badge {
-    display: inline-block; font-size: 11px; font-weight: 900;
-    padding: 2px 7px; border-radius: 6px; margin-left: 5px;
-}
+.ev-badge { display: inline-block; font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 6px; margin-left: 5px; }
 .ev-high { background: #F59E0B; color: #0F172A; }
 .ev-mid { background: rgba(148, 163, 184, 0.22); color: #E2E8F0; }
 .ev-trap { background: rgba(239, 68, 68, 0.25); color: #FECACA; }
-.dist-tag {
-    display: inline-block; font-size: 10.5px; font-weight: 800;
-    padding: 2px 6px; border-radius: 5px; margin-top: 4px;
-    background: rgba(0, 229, 195, 0.18); color: #5EEAD4;
-}
+.dist-tag { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; margin-top: 4px; background: rgba(0, 229, 195, 0.18); color: #5EEAD4; }
 
-/* スキャナーカード */
-.scan-card {
-    background: #141D30;
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    border-radius: 13px;
-    padding: 12px 14px;
-    margin-bottom: 6px;
-}
-.scan-card-hot {
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, #141D30 75%);
-    border: 1.5px solid rgba(245, 158, 11, 0.55);
-}
-.scan-card-red {
-    opacity: 0.72;
-    border-color: rgba(239, 68, 68, 0.35);
-}
-.scan-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    margin-bottom: 6px;
-}
+.scan-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 13px; padding: 12px 14px; margin-bottom: 6px; }
+.scan-card-hot { background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, #141D30 75%); border: 1.5px solid rgba(245, 158, 11, 0.55); }
+.scan-card-red { opacity: 0.72; border-color: rgba(239, 68, 68, 0.35); }
+.scan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .scan-meta { font-size: 12px; color: #CBD5E1; line-height: 1.6; }
 
-/* カンペ＆ガイド */
-.kanpe-box {
-    background: #0F172A; border: 1px solid rgba(148, 163, 184, 0.24);
-    border-radius: 10px; padding: 10px 13px; margin: 8px 0 10px 0;
-    font-size: 13px; color: #F8FAFC; line-height: 1.7;
-}
+.kanpe-box { background: #0F172A; border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 10px; padding: 10px 13px; margin: 8px 0 10px 0; font-size: 13px; color: #F8FAFC; line-height: 1.7; }
 .bt-summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0 14px 0; }
 .bt-sum-card { background: #141D30; border: 1px solid rgba(148, 163, 184, 0.26); border-radius: 14px; padding: 13px 14px; }
 .bt-sum-card-ev { border-color: rgba(245, 158, 11, 0.52); }
@@ -497,7 +372,7 @@ div[data-baseweb="input"] > div {
 
 
 # ============================================================
-# コア便利関数（開催場取得・見送りセンサー・オッズ急落レーダー・資金配分）
+# コア便利関数
 # ============================================================
 @st.cache_data(ttl=600, show_spinner=False)
 def fetch_active_places(date_str: str) -> list:
@@ -542,7 +417,6 @@ def pick_chips(label: str, options: list, current_val, key: str, fmt_fn=None):
 
 
 def evaluate_danger_sensor(data: dict, ranked: list, ev_list: list, odds_map: dict) -> dict:
-    """絶対見送り（ケン）センサー：荒れ・運ゲー要素を赤/黄/青で判定"""
     boats = data.get("boats", [])
     wm = boat_ai.extract_weather_metrics(data.get("weather", {}))
     wind_speed = wm["wind_speed"]
@@ -620,7 +494,6 @@ def evaluate_danger_sensor(data: dict, ranked: list, ev_list: list, odds_map: di
 
 
 def analyze_odds_movement(race_key: str, current_odds: dict) -> dict:
-    """初回取得時と最新オッズを比べて『直前の急売れ（オッズ急落）』を検知"""
     now_hm = datetime.datetime.now(JST).strftime("%H:%M")
     snaps = st.session_state["odds_snapshots"]
 
@@ -669,42 +542,18 @@ def analyze_odds_movement(race_key: str, current_odds: dict) -> dict:
 
 def compute_confidence(ranked: list, ev_list: list, odds_map: dict, danger: dict = None) -> dict:
     if danger and danger.get("level") == "RED":
-        return {
-            "grade": "見送り（赤）",
-            "cls": "conf-red",
-            "reason": "絶対見送りセンサー発動・ケン推奨",
-        }
+        return {"grade": "見送り（赤）", "cls": "conf-red", "reason": "絶対見送りセンサー発動・ケン推奨"}
     if not odds_map:
-        return {
-            "grade": "暫定",
-            "cls": "conf-skip",
-            "reason": "オッズ未発売のため印＆展開のみ",
-        }
+        return {"grade": "暫定", "cls": "conf-skip", "reason": "オッズ未発売のため印＆展開のみ"}
     if not ev_list:
-        return {
-            "grade": "見送り",
-            "cls": "conf-skip",
-            "reason": "お宝買い目なし・無理に買わずケン推奨",
-        }
+        return {"grade": "見送り", "cls": "conf-skip", "reason": "お宝買い目なし・無理に買わずケン推奨"}
     max_ev = max(x[3] for x in ev_list)
     top1_prob = ranked[0]["win_prob"] if ranked else 0.0
     if max_ev >= 1.50 or (len(ev_list) >= 2 and max_ev >= 1.30):
-        return {
-            "grade": "自信度 S",
-            "cls": "conf-s",
-            "reason": f"大チャンス！最大期待値 {max_ev:.2f} のお宝あり",
-        }
+        return {"grade": "自信度 S", "cls": "conf-s", "reason": f"大チャンス！最大期待値 {max_ev:.2f} のお宝あり"}
     if max_ev >= 1.22 or (top1_prob >= 0.50 and max_ev >= 1.15):
-        return {
-            "grade": "自信度 A",
-            "cls": "conf-a",
-            "reason": f"狙い目！割安＆期待値 {max_ev:.2f} を確認",
-        }
-    return {
-        "grade": "自信度 B",
-        "cls": "conf-b",
-        "reason": f"小額勝負向け（最大期待値 {max_ev:.2f}）",
-    }
+        return {"grade": "自信度 A", "cls": "conf-a", "reason": f"狙い目！割安＆期待値 {max_ev:.2f} を確認"}
+    return {"grade": "自信度 B", "cls": "conf-b", "reason": f"小額勝負向け（最大期待値 {max_ev:.2f}）"}
 
 
 def allocate_budget(items: list, budget: int, mode: str = "even_return") -> dict:
@@ -812,6 +661,25 @@ def format_bet_list(bets: list, winning_set: set) -> str:
     return " / ".join(parts)
 
 
+def recompute_result_with_orig(res_obj: dict, orig_data: dict, weights: dict):
+    """オリジナル展示データを使って予想スコア・歪み・見送り判定を一瞬で再計算"""
+    ranked, trifecta_probs, notes = boat_ai.score_boats(
+        res_obj["data"], res_obj.get("boaters", []), weights=weights, orig_exhibit=orig_data
+    )
+    distortion = boat_ai.analyze_market_distortion(trifecta_probs, res_obj["odds_map"])
+    top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
+    ev_list = distortion["ev_picks"]
+    danger = evaluate_danger_sensor(res_obj["data"], ranked, ev_list, res_obj["odds_map"])
+
+    res_obj["ranked"] = ranked
+    res_obj["notes"] = notes
+    res_obj["top_prob"] = top_prob
+    res_obj["ev_list"] = ev_list
+    res_obj["distortion"] = distortion
+    res_obj["danger"] = danger
+    res_obj["orig_exhibit"] = orig_data
+
+
 # パスワード保護（設定時のみ）
 if APP_PASSWORD:
     if not st.session_state.get("unlocked"):
@@ -832,7 +700,7 @@ if APP_PASSWORD:
 
 ai_weights = st.session_state["ai_weights"]
 trained_n = ai_weights.get("trained_races", 0)
-brain_tag = f"PRO · 学習済 {trained_n}R" if trained_n > 0 else "PRO · 水質・急落・宝探し"
+brain_tag = f"PRO · 学習済 {trained_n}R" if trained_n > 0 else "PRO · オリジナル展示対応"
 
 # ブランドヘッダー
 st.markdown(
@@ -844,7 +712,6 @@ st.markdown(
 )
 
 
-# 2×2 コンパクトナビ（スマホでも崩れず押しやすい）
 def set_mode(m: str):
     st.session_state["active_mode"] = m
 
@@ -890,7 +757,7 @@ active_mode = st.session_state["active_mode"]
 
 
 # ============================================================
-# モード1：🎯 レース予想（見送りセンサー＋オッズ急落レーダー＋資金配分）
+# モード1：🎯 レース予想（オリジナル展示スクショ解析つき）
 # ============================================================
 if active_mode == "predict":
     picked_date = st.session_state.get("single_date", today_jst)
@@ -972,6 +839,9 @@ if active_mode == "predict":
 
     if run_btn:
         jcd = boat_ai.PLACES[place]
+        race_key_new = f"{date_str}_{place}_{race}"
+        saved_orig = st.session_state["orig_exhibit_store"].get(race_key_new, {})
+
         with st.spinner(f"{place} {race}R の出走表・水質・体重・オッズを取得中..."):
             try:
                 data = boat_ai.parse_racelist(date_str, jcd, race)
@@ -1008,19 +878,20 @@ if active_mode == "predict":
 
             odds_map = boat_ai.fetch_trifecta_odds(date_str, jcd, race)
 
-        ranked, trifecta_probs, notes = boat_ai.score_boats(data, boaters_labels, weights=ai_weights)
+        ranked, trifecta_probs, notes = boat_ai.score_boats(
+            data, boaters_labels, weights=ai_weights, orig_exhibit=saved_orig
+        )
         distortion = boat_ai.analyze_market_distortion(trifecta_probs, odds_map)
         top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
         ev_list = distortion["ev_picks"]
         danger = evaluate_danger_sensor(data, ranked, ev_list, odds_map)
-        race_key = f"{date_str}_{place}_{race}"
-        odds_move = analyze_odds_movement(race_key, odds_map)
+        odds_move = analyze_odds_movement(race_key_new, odds_map)
 
         ai_report = ""
         if use_ai:
             with st.spinner("Gemini AI が水質・体重・壁の厚さ・展開を推理中..."):
                 prompt = gemini_analyst.build_prompt(
-                    data, ranked, notes, top_prob, ev_list, odds_map, boaters_labels, distortion, ai_weights
+                    data, ranked, notes, top_prob, ev_list, odds_map, boaters_labels, distortion, ai_weights, saved_orig
                 )
                 ai_report = gemini_analyst.ask_gemini(prompt)
 
@@ -1037,6 +908,7 @@ if active_mode == "predict":
             "danger": danger,
             "odds_move": odds_move,
             "odds_map": odds_map,
+            "orig_exhibit": saved_orig,
             "boaters": boaters_labels,
             "use_ai": use_ai,
             "ai_report": ai_report,
@@ -1047,9 +919,9 @@ if active_mode == "predict":
         st.markdown(
             '<div class="guide-card">'
             '<div class="guide-title">⚡ 最強の使い方（3ステップ）</div>'
-            '<div class="guide-step"><b>1.</b> 迷ったらまず上の「🔍 お宝探し」で今日一番おいしいレースを発見</div>'
-            '<div class="guide-step"><b>2.</b> 赤信号（見送りセンサー）が出たらスルーして、青信号だけ狙う</div>'
-            '<div class="guide-step"><b>3.</b> 締切3分前に「🔄 直前オッズ高速再チェック」で急売れサインを確認！</div>'
+            '<div class="guide-step"><b>1.</b> 迷ったら「🔍 お宝探し」で今日いちばんおいしいレースを発見</div>'
+            '<div class="guide-step"><b>2.</b> 勝負レースは<b>「📸 オリジナル展示スクショ」</b>をポイッと貼って98点精度へ！</div>'
+            '<div class="guide-step"><b>3.</b> 締切3分前に「🔄 高速再チェック」で急売れサインを確認して投票</div>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -1068,8 +940,10 @@ if active_mode == "predict":
         diff_map = odds_move.get("diff_map", {})
         raw_by_boat = {b["boat"]: b for b in data["boats"]}
         race_key = f"{res['date_str']}_{res['place']}_{res['race']}"
+        orig_data = boat_ai.normalize_orig_exhibit(
+            res.get("orig_exhibit") or st.session_state["orig_exhibit_store"].get(race_key, {})
+        )
 
-        # 予想印マップ
         marks_order = ["◎", "○", "▲", "△", "☆", ""]
         boat_to_mark = {r["boat"]: marks_order[min(i, 5)] for i, r in enumerate(ranked)}
         ranked_by_boat = {r["boat"]: (i + 1, r) for i, r in enumerate(ranked)}
@@ -1083,6 +957,8 @@ if active_mode == "predict":
             chips.append('<span class="info-chip info-chip-ok">直前情報 反映済</span>')
         else:
             chips.append('<span class="info-chip info-chip-warn">直前未更新（出走表）</span>')
+        if orig_data:
+            chips.append('<span class="info-chip info-chip-ok">📸 オリジナル展示 反映済</span>')
         for k, v in data.get("weather", {}).items():
             if any(w in k for w in ("風速", "風向", "波高", "天候", "気温")) and k != "風向コード":
                 chips.append(f'<span class="info-chip">{k} {v}</span>')
@@ -1102,6 +978,139 @@ if active_mode == "predict":
             f'</div>',
             unsafe_allow_html=True,
         )
+
+        # ========================================================
+        # 📸 オリジナル展示スクショ解析パネル（完成イメージ再現）
+        # ========================================================
+        if orig_data:
+            orig_tags = boat_ai.evaluate_orig_exhibit_tags(orig_data)
+            tr_html = []
+            for b_no in range(1, 7):
+                rb = raw_by_boat.get(b_no, {})
+                ot = orig_tags.get(b_no, {})
+                vi = f"{ot['isshu']:.2f}" if ot.get("isshu") is not None else "-"
+                vm = f"{ot['mawari']:.2f}" if ot.get("mawari") is not None else "-"
+                vc = f"{ot['chokusen']:.2f}" if ot.get("chokusen") is not None else "-"
+
+                ci = ' class="orig-best"' if ot.get("is_best_isshu") else ""
+                cm = ' class="orig-best"' if ot.get("is_best_mawari") else ""
+                cc = ' class="orig-best"' if ot.get("is_best_chokusen") else ""
+
+                lbl = ot.get("label", "普通")
+                if lbl in ("普通", "やや劣勢", ""):
+                    ev_html = f'<span class="orig-eval-plain">{lbl}</span>'
+                else:
+                    ev_html = f'<span class="orig-eval-pill">{lbl}</span>'
+
+                short_name = (rb.get("name") or "").split()[0] if rb.get("name") else f"{b_no}号艇"
+                tr_html.append(
+                    f'<tr>'
+                    f'<td style="display:flex;align-items:center;gap:5px;">{boat_badge(b_no, True)}<span style="white-space:nowrap;">{short_name}</span></td>'
+                    f'<td{ci}>{vi}</td>'
+                    f'<td{cm}>{vm}</td>'
+                    f'<td{cc}>{vc}</td>'
+                    f'<td>{ev_html}</td>'
+                    f'</tr>'
+                )
+
+            st.markdown(
+                f'<div class="orig-card">'
+                f'<div class="orig-head">'
+                f'<span class="orig-title">📸 オリジナル展示スクショ解析</span>'
+                f'<span class="orig-done">✓ スコア反映済</span>'
+                f'</div>'
+                f'<table class="orig-table">'
+                f'<thead><tr><th>艇 / 選手</th><th>1周</th><th>回り足</th><th>直線</th><th>評価</th></tr></thead>'
+                f'<tbody>{"".join(tr_html)}</tbody>'
+                f'</table>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+        with st.expander(
+            "📸 オリジナル展示スクショを貼る・修正する（1周・回り足・直線）",
+            expanded=(not bool(orig_data)),
+        ):
+            st.caption("レース場公式や競艇日和の「オリジナル展示（1周・まわり足・直線）」のスクショを選ぶだけで自動計算します。")
+            orig_img = st.file_uploader(
+                "オリジナル展示のスクショを選択",
+                type=["png", "jpg", "jpeg", "webp"],
+                key=f"orig_up_{race_key}",
+                label_visibility="collapsed",
+            )
+            oc1, oc2 = st.columns([3, 1])
+            with oc1:
+                parse_img_btn = st.button(
+                    "📸 スクショを読み取ってスコアに反映する",
+                    type="primary" if orig_img is not None else "secondary",
+                    use_container_width=True,
+                    disabled=(orig_img is None),
+                    key=f"btn_parse_orig_{race_key}",
+                )
+            with oc2:
+                clear_orig_btn = st.button(
+                    "解除",
+                    use_container_width=True,
+                    disabled=(not bool(orig_data)),
+                    key=f"btn_clear_orig_{race_key}",
+                )
+
+            if parse_img_btn and orig_img is not None:
+                with st.spinner("Geminiがスクショから1周・回り足・直線タイムを読み取り中..."):
+                    ext = gemini_analyst.extract_orig_exhibit_from_image(
+                        orig_img.getvalue(), orig_img.type or "image/png"
+                    )
+                if ext["ok"]:
+                    st.session_state["orig_exhibit_store"][race_key] = ext["data"]
+                    recompute_result_with_orig(res, ext["data"], ai_weights)
+                    res["ai_report"] = ""  # 新データ反映のためAIレポートを再生成可能に
+                    st.success("オリジナル展示を読み取り、予想スコアと買い目を更新しました！")
+                    time.sleep(0.4)
+                    st.rerun()
+                else:
+                    st.error(f"読み取りできませんでした：{ext['error']}（表が大きくハッキリ写ったスクショで再度お試しください）")
+
+            if clear_orig_btn:
+                st.session_state["orig_exhibit_store"].pop(race_key, None)
+                recompute_result_with_orig(res, {}, ai_weights)
+                res["ai_report"] = ""
+                st.rerun()
+
+            # 万が一の読み取りズレを3秒で直せる手動微調整フォーム
+            if orig_data:
+                with st.popover("✏️ 数字にズレがあれば手動で直す"):
+                    edited = {}
+                    for b_no in range(1, 7):
+                        cur = orig_data.get(b_no, {})
+                        ec1, ec2, ec3, ec4 = st.columns([1, 2, 2, 2])
+                        with ec1:
+                            st.markdown(f"**{b_no}号艇**")
+                        with ec2:
+                            vi_s = st.text_input(
+                                "1周", value="" if cur.get("isshu") is None else f"{cur['isshu']:.2f}",
+                                key=f"ed_i_{race_key}_{b_no}", label_visibility="collapsed", placeholder="1周"
+                            )
+                        with ec3:
+                            vm_s = st.text_input(
+                                "回り足", value="" if cur.get("mawari") is None else f"{cur['mawari']:.2f}",
+                                key=f"ed_m_{race_key}_{b_no}", label_visibility="collapsed", placeholder="回り足"
+                            )
+                        with ec4:
+                            vc_s = st.text_input(
+                                "直線", value="" if cur.get("chokusen") is None else f"{cur['chokusen']:.2f}",
+                                key=f"ed_c_{race_key}_{b_no}", label_visibility="collapsed", placeholder="直線"
+                            )
+                        edited[b_no] = {
+                            "isshu": boat_ai.parse_float(vi_s),
+                            "mawari": boat_ai.parse_float(vm_s),
+                            "chokusen": boat_ai.parse_float(vc_s),
+                        }
+                    if st.button("✅ 修正した数字で再計算する", type="primary", use_container_width=True, key=f"btn_apply_ed_{race_key}"):
+                        clean_ed = boat_ai.normalize_orig_exhibit(edited)
+                        st.session_state["orig_exhibit_store"][race_key] = clean_ed
+                        recompute_result_with_orig(res, clean_ed, ai_weights)
+                        res["ai_report"] = ""
+                        st.rerun()
 
         # 🛑 絶対見送りセンサー（赤・黄・青信号）
         d_reasons_html = ""
@@ -1163,7 +1172,7 @@ if active_mode == "predict":
             unsafe_allow_html=True,
         )
 
-        # 📡 直前オッズ＆展示だけ高速再チェック（急落レーダー起動）
+        # 📡 直前オッズ＆展示だけ高速再チェック
         rc_btn1, rc_btn2 = st.columns([3, 1])
         with rc_btn1:
             fast_recheck = st.button(
@@ -1205,27 +1214,12 @@ if active_mode == "predict":
                 except Exception:
                     pass
                 new_odds = boat_ai.fetch_trifecta_odds(res["date_str"], jcd, res["race"])
-                new_ranked, new_probs, new_notes = boat_ai.score_boats(
-                    new_data, res["boaters"], weights=ai_weights
-                )
-                new_dist = boat_ai.analyze_market_distortion(new_probs, new_odds)
-                new_top = sorted(new_probs.items(), key=lambda x: x[1], reverse=True)[:6]
-                new_ev = new_dist["ev_picks"]
-                new_danger = evaluate_danger_sensor(new_data, new_ranked, new_ev, new_odds)
-                new_move = analyze_odds_movement(race_key, new_odds)
-
                 res["data"] = new_data
-                res["ranked"] = new_ranked
-                res["notes"] = new_notes
-                res["top_prob"] = new_top
-                res["ev_list"] = new_ev
-                res["distortion"] = new_dist
-                res["danger"] = new_danger
-                res["odds_move"] = new_move
                 res["odds_map"] = new_odds
+                recompute_result_with_orig(res, orig_data, ai_weights)
+                res["odds_move"] = analyze_odds_movement(race_key, new_odds)
                 st.rerun()
 
-        # 急落レーダー結果パネル
         if odds_move.get("has_prev"):
             drops = odds_move.get("drops", [])
             if drops:
@@ -1255,10 +1249,9 @@ if active_mode == "predict":
             note_lines = "<br>".join(f"・{n}" for n in notes)
             st.markdown(f'<div class="note-box">{note_lines}</div>', unsafe_allow_html=True)
 
-        # 3タブ（出走表・印 ／ 買い目・配分 ／ AI展開）
         tab_card, tab_bet, tab_ai = st.tabs(["🚤 出走表・印", "💰 買い目・配分", "🤖 AI展開"])
 
-        # --- タブ1：出走表（公式6色＋予想印＋体重） ---
+        # --- タブ1：出走表（公式6色＋予想印＋体重＋オリジナル評価） ---
         with tab_card:
             sort_mode = pick_chips(
                 "並び順",
@@ -1281,6 +1274,11 @@ if active_mode == "predict":
                 f_txt = raw.get("F", "-")
                 wt = r.get("weight")
                 wt_html = f'<span class="wt-kg">{wt:.1f}kg</span>' if wt is not None else ""
+                orig_lbl = r.get("orig_label", "")
+                orig_badge = (
+                    f' <span class="orig-eval-pill">{orig_lbl}</span>'
+                    if orig_lbl and orig_lbl not in ("普通", "やや劣勢") else ""
+                )
                 pct = r["win_prob"] * 100
                 bar_w = min(100, int(r["win_prob"] / max(max_prob, 0.01) * 100))
 
@@ -1296,7 +1294,7 @@ if active_mode == "predict":
                     f'{mark_badge(mark)}'
                     f'<div style="min-width:0;">'
                     f'<span class="racer-name">{r["name"]}</span>'
-                    f'<span class="{c_cls}">{r["class"]}</span>{wt_html}{boost_html}'
+                    f'<span class="{c_cls}">{r["class"]}</span>{wt_html}{boost_html}{orig_badge}'
                     f'</div></div>'
                     f'<div style="text-align:right;flex-shrink:0;">'
                     f'<div class="prob-val">{pct:.1f}%</div>'
@@ -1348,21 +1346,13 @@ if active_mode == "predict":
 
                 if alloc_target.startswith("💎"):
                     target_items = [
-                        {
-                            "comb": c,
-                            "prob": p,
-                            "odd": o,
-                            "ev": e,
-                            "detail": detail_map.get(c, {}),
-                        }
+                        {"comb": c, "prob": p, "odd": o, "ev": e, "detail": detail_map.get(c, {})}
                         for c, p, o, e in ev_list[:4]
                     ]
                 else:
                     target_items = [
                         {
-                            "comb": c,
-                            "prob": p,
-                            "odd": odds_map.get(c),
+                            "comb": c, "prob": p, "odd": odds_map.get(c),
                             "ev": (p * odds_map[c]) if odds_map.get(c) else 0.0,
                             "detail": detail_map.get(c, {}),
                         }
@@ -1487,23 +1477,26 @@ if active_mode == "predict":
                         unsafe_allow_html=True,
                     )
 
-        # --- タブ3：Gemini 展開推理（スキャナーから飛んだ場合も1タップ起動OK） ---
+        # --- タブ3：Gemini 展開推理 ---
         with tab_ai:
+            ai_sub = "オリジナル展示反映版" if orig_data else "水質・体重・壁の厚さ反映"
             st.markdown(
-                '<div class="sec-label"><span>🤖 Gemini 展開＆勝負度レポート</span><span class="sec-sub">水質・体重・壁の厚さ反映</span></div>',
+                f'<div class="sec-label"><span>🤖 Gemini 展開＆勝負度レポート</span><span class="sec-sub">{ai_sub}</span></div>',
                 unsafe_allow_html=True,
             )
             if res.get("ai_report"):
                 st.markdown(res["ai_report"])
             else:
-                st.markdown(
-                    '<div class="empty-box">このレースはまだGemini展開推理を実行していません。下のボタンから1タップで推理できます。</div>',
-                    unsafe_allow_html=True,
+                msg = (
+                    "オリジナル展示を反映した最新データで、Gemini展開推理を実行できます！"
+                    if orig_data else
+                    "このレースはまだGemini展開推理を実行していません。下のボタンから1タップで推理できます。"
                 )
-                if st.button("🤖 このレースをGeminiで展開推理する", type="primary", use_container_width=True, key="btn_run_ai_ondemand"):
-                    with st.spinner("Gemini AI が展開と勝負度を推理中..."):
+                st.markdown(f'<div class="empty-box">{msg}</div>', unsafe_allow_html=True)
+                if st.button("🤖 最新データでGemini展開推理を実行する", type="primary", use_container_width=True, key="btn_run_ai_ondemand"):
+                    with st.spinner("Gemini AI が足色・展開・勝負度を推理中..."):
                         prompt = gemini_analyst.build_prompt(
-                            data, ranked, notes, top_prob, ev_list, odds_map, res["boaters"], distortion, ai_weights
+                            data, ranked, notes, top_prob, ev_list, odds_map, res["boaters"], distortion, ai_weights, orig_data
                         )
                         res["ai_report"] = gemini_analyst.ask_gemini(prompt)
                         res["use_ai"] = True
@@ -1511,7 +1504,7 @@ if active_mode == "predict":
 
 
 # ============================================================
-# モード2：🔍 お宝レース自動スキャナー（宝探しレーダー）
+# モード2：🔍 お宝レース自動スキャナー
 # ============================================================
 elif active_mode == "scanner":
     scan_date = st.session_state.get("scan_date", today_jst)
@@ -1605,19 +1598,20 @@ elif active_mode == "scanner":
                     data["beforeinfo_updated"] = False
 
                 odds_map = boat_ai.fetch_trifecta_odds(scan_date_str, jcd, rno)
-                ranked, trifecta_probs, notes = boat_ai.score_boats(data, [], weights=ai_weights)
+                r_key = f"{scan_date_str}_{scan_place}_{rno}"
+                saved_orig = st.session_state["orig_exhibit_store"].get(r_key, {})
+
+                ranked, trifecta_probs, notes = boat_ai.score_boats(
+                    data, [], weights=ai_weights, orig_exhibit=saved_orig
+                )
                 distortion = boat_ai.analyze_market_distortion(trifecta_probs, odds_map)
                 top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
                 ev_list = distortion["ev_picks"]
                 danger = evaluate_danger_sensor(data, ranked, ev_list, odds_map)
                 conf = compute_confidence(ranked, ev_list, odds_map, danger)
-
-                # 初回のオッズ基準もついでに記憶（あとで急落レーダーがすぐ使える！）
-                r_key = f"{scan_date_str}_{scan_place}_{rno}"
                 odds_move = analyze_odds_movement(r_key, odds_map)
 
                 max_ev = max((x[3] for x in ev_list), default=0.0)
-                # ランキング用のお宝スコア
                 treasure_score = max_ev * 100.0 + len(ev_list) * 8.0
                 if data.get("beforeinfo_updated"):
                     treasure_score += 20.0
@@ -1642,6 +1636,7 @@ elif active_mode == "scanner":
                     "conf": conf,
                     "odds_move": odds_move,
                     "odds_map": odds_map,
+                    "orig_exhibit": saved_orig,
                     "max_ev": max_ev,
                     "treasure_score": treasure_score,
                 })
@@ -1667,7 +1662,7 @@ elif active_mode == "scanner":
             '<div class="guide-title">🔍 お宝レース自動スキャナーとは？</div>'
             '<div class="guide-step"><b>1.</b> 開催場を選んでボタンを押すだけで、最大12レースを一気に巡回</div>'
             '<div class="guide-step"><b>2.</b> <b>「青信号×高期待値」のおいしいレース順</b>にランキング表示</div>'
-            '<div class="guide-step"><b>3.</b> 気になったレースを押すと<b>待ち時間0秒</b>で買い目＆資金配分にジャンプ！</div>'
+            '<div class="guide-step"><b>3.</b> 気になったレースを押して、オリジナル展示スクショを貼れば最強の完成！</div>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -1709,6 +1704,7 @@ elif active_mode == "scanner":
                     "danger": item_obj["danger"],
                     "odds_move": item_obj["odds_move"],
                     "odds_map": item_obj["odds_map"],
+                    "orig_exhibit": item_obj.get("orig_exhibit", {}),
                     "boaters": [],
                     "use_ai": False,
                     "ai_report": "",
@@ -1811,20 +1807,13 @@ elif active_mode == "backtest":
     rc1, rc2 = st.columns(2)
     with rc1:
         start_r = st.selectbox(
-            "開始R",
-            list(range(1, 13)),
-            index=0,
-            format_func=lambda x: f"{x}R から",
-            key="bt_start_r",
+            "開始R", list(range(1, 13)), index=0, format_func=lambda x: f"{x}R から", key="bt_start_r"
         )
     with rc2:
         if "bt_end_r" not in st.session_state or st.session_state["bt_end_r"] < start_r:
             st.session_state["bt_end_r"] = 12
         end_r = st.selectbox(
-            "終了R",
-            list(range(start_r, 13)),
-            format_func=lambda x: f"{x}R まで",
-            key="bt_end_r",
+            "終了R", list(range(start_r, 13)), format_func=lambda x: f"{x}R まで", key="bt_end_r"
         )
 
     stop_on_unfinished = st.toggle("未終了レースが出たら自動ストップ", value=True)

@@ -1,0 +1,22 @@
+{
+  "in_strength_mult": 1.08,
+  "skill_mult": 1.08,
+  "motor_mult": 0.9,
+  "st_mult": 1.0,
+  "weather_mult": 1.12,
+  "weight_mult": 1.0,
+  "suji_mult": 1.0,
+  "temperature": 14.5,
+  "trained_races": 37,
+  "last_updated": "2027/01/02 03:59",
+  "history": [
+    {
+      "time": "2027/01/02 03:59",
+      "races": 30,
+      "before_ev_roi": 147.2,
+      "after_ev_roi": 151.0,
+      "before_top_roi": 114.6,
+      "after_top_roi": 120.1
+    }
+  ]
+}

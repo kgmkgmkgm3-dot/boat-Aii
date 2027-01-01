@@ -1,4 +1,7 @@
+import base64
+import json
 import os
+import re
 import requests
 import boat_ai
 
@@ -20,6 +23,89 @@ def load_api_key() -> str:
     return ""
 
 
+def extract_orig_exhibit_from_image(image_bytes: bytes, mime_type: str = "image/png") -> dict:
+    """スクショ画像から1〜6号艇のオリジナル展示（1周・まわり足・直線）を自動抽出"""
+    api_key = load_api_key()
+    if not api_key:
+        return {"ok": False, "error": "Gemini APIキーが未設定です。", "data": {}}
+
+    b64_img = base64.b64encode(image_bytes).decode("utf-8")
+    safe_mime = mime_type if mime_type and mime_type.startswith("image/") else "image/png"
+
+    prompt = """この画像は日本の競艇（ボートレース）の「オリジナル展示データ」のスクリーンショットです。
+1号艇〜6号艇それぞれの、以下の3つのタイムの数値を正確に読み取ってください。
+- isshu: 1周タイム（一周タイム、例: 36.41 や 37.12 など20〜50秒台）
+- mawari: まわり足タイム（回り足・半周タイム、例: 5.42 や 6.10 など2〜15秒台）
+- chokusen: 直線タイム（例: 6.22 や 7.15 など2〜15秒台）
+
+【重要ルール】
+1. 画像に載っていない項目や読めない項目は無理に推測せず null にしてください。
+2. 必ず以下のJSON形式のみを出力してください（余計な文章やマークダウン記号は不要です）。
+3. 展示タイム（6.75など）と直線タイムの両方がある場合は、必ず「直線」と書かれた列を chokusen に入れてください。
+
+{
+  "1": {"isshu": 36.41, "mawari": 5.42, "chokusen": 6.22},
+  "2": {"isshu": 36.65, "mawari": 5.55, "chokusen": 6.30},
+  "3": {"isshu": null, "mawari": null, "chokusen": null},
+  "4": {"isshu": null, "mawari": null, "chokusen": null},
+  "5": {"isshu": null, "mawari": null, "chokusen": null},
+  "6": {"isshu": null, "mawari": null, "chokusen": null}
+}
+"""
+
+    last_err = ""
+    for model in CANDIDATE_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        payload = {
+            "contents": [
+                {
+                    "parts": [
+                        {"text": prompt},
+                        {"inline_data": {"mime_type": safe_mime, "data": b64_img}},
+                    ]
+                }
+            ],
+            "generationConfig": {
+                "temperature": 0.1,
+                "maxOutputTokens": 1024,
+                "responseMimeType": "application/json",
+            },
+        }
+        try:
+            res = requests.post(url, json=payload, timeout=45)
+            if res.status_code != 200:
+                last_err = f"{model}: HTTP {res.status_code}"
+                continue
+
+            body = res.json()
+            candidates = body.get("candidates", [])
+            if not candidates:
+                last_err = f"{model}: 応答なし"
+                continue
+
+            parts = candidates[0].get("content", {}).get("parts", [])
+            raw_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+            if not raw_text:
+                last_err = f"{model}: テキスト空"
+                continue
+
+            # JSONブロックを安全に抽出
+            m = re.search(r"\{.*\}", raw_text, re.DOTALL)
+            json_str = m.group(0) if m else raw_text
+            parsed = json.loads(json_str)
+            if "boats" in parsed and isinstance(parsed["boats"], dict):
+                parsed = parsed["boats"]
+
+            clean_data = boat_ai.normalize_orig_exhibit(parsed)
+            if clean_data:
+                return {"ok": True, "data": clean_data, "model": model, "error": ""}
+            last_err = "画像から1周・まわり足・直線タイムの数値を見つけられませんでした。"
+        except Exception as e:
+            last_err = f"{model}: {e}"
+
+    return {"ok": False, "error": last_err or "画像の読み取りに失敗しました。", "data": {}}
+
+
 def build_prompt(
     data: dict,
     ranked: list,
@@ -30,10 +116,13 @@ def build_prompt(
     boaters_picks: list,
     distortion: dict = None,
     weights: dict = None,
+    orig_exhibit: dict = None,
 ) -> str:
     lines = []
     place = data.get("place", "")
     profile = boat_ai.PLACE_PROFILES.get(place, {})
+    orig_clean = boat_ai.normalize_orig_exhibit(orig_exhibit)
+    orig_tags = boat_ai.evaluate_orig_exhibit_tags(orig_clean)
 
     lines.append(f"対象レース: {data['date']} {place} 第{data['race']}R（{data.get('title', '')}）")
     if profile:
@@ -50,21 +139,30 @@ def build_prompt(
             f"気象:{weights['weather_mult']:.2f} / 体重:{weights.get('weight_mult', 1.0):.2f})"
         )
 
-    lines.append("\n【6艇データ（出走表＋直前情報＋体重＋AI数値スコア）】")
+    lines.append("\n【6艇データ（出走表＋直前情報＋体重＋オリジナル展示＋AI数値スコア）】")
     score_map = {r["boat"]: r for r in ranked}
     for b in data["boats"]:
         r = score_map.get(b["boat"], {})
         wt_s = f"{b['weight']:.1f}kg" if b.get("weight") is not None else "-"
+        orig_s = ""
+        if b["boat"] in orig_clean:
+            od = orig_clean[b["boat"]]
+            ot = orig_tags.get(b["boat"], {})
+            i_s = f"{od['isshu']:.2f}" if od.get("isshu") is not None else "-"
+            m_s = f"{od['mawari']:.2f}" if od.get("mawari") is not None else "-"
+            c_s = f"{od['chokusen']:.2f}" if od.get("chokusen") is not None else "-"
+            orig_s = f" | オリジナル展示[1周:{i_s} 回り足:{m_s} 直線:{c_s} ({ot.get('label', '')})]"
+
         lines.append(
             f"{b['boat']}号艇 {b['name']}({b['class']}) | 進入:{r.get('course')}C | 体重:{wt_s} | "
             f"全国:{b['nat_win']}(2連{b.get('nat_2ren')}%) 当地:{b['loc_win']}(2連{b.get('loc_2ren')}%) | "
             f"F/L:{b['F']}/{b['L']} 平均ST:{b['st_avg']} | "
-            f"モータ2連:{b['motor_2ren']}% | 展示:{b['exhibit_time']} チルト:{b['tilt']} 展示ST:{b['st_exhibit']} 部品:{b['parts']} | "
-            f"AI勝率:{r.get('win_prob', 0)*100:.1f}%"
+            f"モータ2連:{b['motor_2ren']}% | 展示:{b['exhibit_time']} チルト:{b['tilt']} 展示ST:{b['st_exhibit']} 部品:{b['parts']}"
+            f"{orig_s} | AI勝率:{r.get('win_prob', 0)*100:.1f}%"
         )
 
     if notes:
-        lines.append("\n【AIが自動検知した水面・壁・まくりポイント】")
+        lines.append("\n【AIが自動検知した水面・壁・まくり・オリジナル展示ポイント】")
         for n in notes:
             lines.append(f"- {n}")
 
@@ -107,17 +205,17 @@ def build_prompt(
     race_summary = "\n".join(lines)
 
     return f"""あなたは競艇（ボートレース）の回収率重視のプロ予想家兼データアナリストです。
-以下の実データ・24場の水質プロファイル・体重差・壁の厚さ分析・市場オッズの歪みをもとに、シビアかつ具体的な展開予想と最終買い目を出してください。
+以下の実データ・24場の水質プロファイル・体重差・オリジナル展示（1周/回り足/直線）・壁の厚さ分析・市場オッズの歪みをもとに、シビアかつ具体的な展開予想と最終買い目を出してください。
 ※当たらない大穴を無理に煽らず、妙味がなければハッキリ「見送り（ケン）」と判定してください。
-※「2コースの壁の厚さ（F持ち・ST）」と「体重×水質（淡水/海水）」と「売れすぎ注意の罠」を必ず展開推理に織り込んでください。
-※【狙い目・お宝】枠には原則『期待値1.0以上』の組み合わせのみを選び、強風・荒れ水面時は3着の外枠（5・6号艇）ヒモ荒れも必ず検討してください。
+※オリジナル展示データがある場合は、必ず「1周・回り足（出足）・直線（伸び足）」の優劣を展開推理の核にしてください。
+※「2コースの壁の厚さ（F持ち・ST）」と「体重×水質」と「売れすぎ注意の罠」も織り込んでください。
 
 {race_summary}
 
 以下のフォーマットで簡潔かつ鋭く回答してください：
 
 1. 【勝負度判定】：S（勝負） / A（狙い目） / B（小額） / 見送り（ケン） と理由を1〜2行で
-2. 【1マーク展開シナリオ】：イン逃げ濃厚か、2コース差し・センターまくり・カド一撃があるか（水質・風波・体重差・2コースの壁の厚さ・展示タイムを踏まえて3〜4行で）
+2. 【1マーク展開シナリオ】：イン逃げ濃厚か、2コース差し・センターまくり・カド一撃があるか（オリジナル展示の足色・水質・風波・壁の厚さを踏まえて3〜4行で）
 3. 【最終推奨買い目（計1,000円〜2,000円想定の配分案つき）】：
    - 本線（厚め）
    - 狙い目・お宝（市場の歪み・期待値重視）

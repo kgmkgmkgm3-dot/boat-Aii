@@ -48,6 +48,17 @@ PLACE_PROFILES = {
     "大村":   {"water": "海水", "in_base": 26.0, "wind_vuln": 0.90, "makuri_bias": 0.92, "note": "日本一のイン最強水面・基本イン軸、強風時のみ穴警戒"},
 }
 
+PLACE_BRANCHES = {
+    "桐生": "群馬", "戸田": "埼玉", "江戸川": "東京", "平和島": "東京",
+    "多摩川": "東京", "浜名湖": "静岡", "蒲郡": "愛知", "常滑": "愛知",
+    "津": "三重", "三国": "福井", "びわこ": "滋賀", "住之江": "大阪",
+    "尼崎": "兵庫", "鳴門": "徳島", "丸亀": "香川", "児島": "岡山",
+    "宮島": "広島", "徳山": "山口", "下関": "山口", "若松": "福岡",
+    "芦屋": "福岡", "福岡": "福岡", "唐津": "佐賀", "大村": "長崎",
+}
+ALL_BRANCHES = sorted(set(PLACE_BRANCHES.values()), key=len, reverse=True)
+MAJOR_PARTS_KEYWORDS = ("リング", "ピストン", "シリンダ", "ギヤ", "キャブレタ", "電気", "クランク", "キャリア")
+
 PLACE_IN_STRENGTH = {p: info["in_base"] for p, info in PLACE_PROFILES.items()}
 OUTER_COURSE_BASE = {2: 11.5, 3: 10.0, 4: 8.0, 5: 4.0, 6: 0.5}
 
@@ -126,6 +137,47 @@ def fetch_soup(url: str, retries: int = 2, timeout=(10, 25)) -> BeautifulSoup:
     raise last_err
 
 
+def fetch_active_places_safe(date_str: str) -> dict:
+    """開催中の全レース場を取得し、中止・順延の会場を自動除外して返す"""
+    code_to_place = {code: name for name, code in PLACES.items()}
+    url = f"https://boatrace.jp/owpc/pc/race/index?hd={date_str}"
+    active = []
+    canceled = []
+    try:
+        soup = fetch_soup(url, retries=2, timeout=(8, 18))
+        for tbody in soup.select("tbody"):
+            links = tbody.select('a[href*="jcd="]')
+            if not links:
+                continue
+            tbody_text = tbody.get_text(" ", strip=True)
+            is_canceled = ("中止" in tbody_text) or ("順延" in tbody_text)
+            for a in links:
+                m = re.search(r"jcd=(\d{2})", a.get("href", ""))
+                if not m:
+                    continue
+                name = code_to_place.get(m.group(1))
+                if not name:
+                    continue
+                if is_canceled:
+                    if name not in canceled:
+                        canceled.append(name)
+                else:
+                    if name not in active and name not in canceled:
+                        active.append(name)
+        # 万一 tbody 構造が取れなかった場合のフォールバック
+        if not active and not canceled:
+            for a in soup.select('a[href*="jcd="]'):
+                m = re.search(r"jcd=(\d{2})", a.get("href", ""))
+                if m:
+                    name = code_to_place.get(m.group(1))
+                    if name and name not in active:
+                        active.append(name)
+    except Exception:
+        pass
+    active = [p for p in active if p not in canceled]
+    return {"active": active, "canceled": canceled}
+
+
 def load_daily_cache_file(filepath: str = DAILY_CACHE_FILE) -> dict:
     if not os.path.exists(filepath):
         return {}
@@ -161,8 +213,10 @@ def clean_lines(tag) -> list:
     return [line.strip() for line in tag.get_text(separator="\n").splitlines() if line.strip()]
 
 
-def parse_float(text: str, default=None):
-    m = re.search(r"-?\d+(?:\.\d+)?", text or "")
+def parse_float(text, default=None):
+    if isinstance(text, (int, float)):
+        return float(text)
+    m = re.search(r"-?\d+(?:\.\d+)?", str(text or ""))
     return float(m.group(0)) if m else default
 
 
@@ -335,7 +389,8 @@ def parse_racelist(
 
     boats = []
     for idx, tbody in enumerate(tbodies[:6], start=1):
-        tr = tbody.find("tr")
+        trs = tbody.find_all("tr")
+        tr = trs[0] if trs else None
         tds = tr.find_all("td") if tr else []
         if len(tds) < 8:
             continue
@@ -345,6 +400,12 @@ def parse_racelist(
         cls_m = re.search(r"\b(A1|A2|B1|B2)\b", cell_text)
         reg_no = reg_m.group(1) if reg_m else ""
         racer_class = cls_m.group(1) if cls_m else "--"
+
+        branch = ""
+        for br in ALL_BRANCHES:
+            if br in cell_text:
+                branch = br
+                break
 
         name_tag = tds[2].select_one("div.is-fs18 a") or tds[2].select_one("div.is-fs18")
         racer_name = re.sub(r"\s+", " ", name_tag.get_text(strip=True)) if name_tag else ""
@@ -366,8 +427,17 @@ def parse_racelist(
         motor_no = mot_lines[0] if len(mot_lines) > 0 else "-"
         motor_2ren = parse_float(mot_lines[1]) if len(mot_lines) > 1 else None
 
+        # 今節成績（4行目の着順マスから1〜6着を抽出）
+        series_results = []
+        if len(trs) >= 4:
+            for td_res in trs[3].find_all("td"):
+                txt_r = td_res.get_text(strip=True)
+                if txt_r in ("1", "2", "3", "4", "5", "6"):
+                    series_results.append(int(txt_r))
+
         boats.append({
             "boat": idx, "reg_no": reg_no, "class": racer_class, "name": racer_name,
+            "branch": branch, "series_results": series_results,
             "F": f_count, "L": l_count, "st_avg": st_avg,
             "nat_win": nat_win, "nat_2ren": nat_2ren,
             "loc_win": loc_win, "loc_2ren": loc_2ren,
@@ -592,18 +662,24 @@ def parse_st_exhibit(st_text: str):
 def suji_factor(
     c1: int, c2: int, c3: int, suji_mult: float = 1.0,
     makuri_bias: float = 1.0, rough_water: bool = False,
+    strong_2c: bool = False, wind_wave_2sashi: bool = False,
 ) -> float:
     base = 1.0
     if c1 == 1:
         if c2 in (2, 3):
-            base *= 1.06
+            base *= 1.09
         if c3 in (2, 3, 4):
-            base *= 1.03
+            base *= 1.04
         if rough_water and c3 in (5, 6):
             base *= 1.08
     elif c1 == 2:
         if c2 == 1:
-            base *= 1.13
+            if strong_2c and wind_wave_2sashi:
+                base *= 1.24
+            elif strong_2c:
+                base *= 1.18
+            else:
+                base *= 1.13
         elif c2 == 3:
             base *= 1.05
     elif c1 == 3:
@@ -777,6 +853,24 @@ def score_boats(
         if orig_highlights:
             notes.append("📸 オリジナル展示反映：" + " ／ ".join(orig_highlights[:3]))
 
+    # 企画レース・優勝戦・準優などのグレード自動認識
+    race_title_str = str(data.get("title", ""))
+    home_branch = PLACE_BRANCHES.get(place, "")
+    tricky_places = {"江戸川", "戸田", "びわこ", "鳴門", "福岡", "平和島"}
+    c1_boat = course_to_boat.get(1)
+    other_a1 = sum(1 for c_k, b_v in course_to_boat.items() if c_k != 1 and b_v.get("class") == "A1")
+    is_kikaku_in = (
+        c1_boat is not None
+        and c1_boat.get("class") == "A1"
+        and other_a1 == 0
+        and any(kw in race_title_str for kw in ("企画", "進入固定", "モーニング", "朝", "昼", "シード", "ウイン", "ランチ", "サンライズ"))
+    )
+    is_top_grade = any(kw in race_title_str for kw in ("優勝戦", "準優勝", "ドリーム", "選抜", "SG", "ＳＧ", "G1", "Ｇ１", "ＧⅠ"))
+    if is_kikaku_in:
+        notes.append("🏆 企画・格上イン番組：1コースA1単独構成につきイン信頼度UP")
+    elif is_top_grade:
+        notes.append("👑 優勝・準優・格上戦：イン基本＆実力・リズム重視")
+
     results = []
     place_bonus_map = {}
 
@@ -789,6 +883,10 @@ def score_boats(
 
         if course == 1:
             course_score = in_base
+            if is_kikaku_in:
+                course_score += 1.5 * w["in_strength_mult"]
+            elif is_top_grade:
+                course_score += 1.0 * w["in_strength_mult"]
             if wind_speed >= 5.0:
                 course_score -= 2.6 * wind_vuln * w_mult
             if wind_speed >= 3.0 and wind_dir == "向かい風系":
@@ -855,7 +953,18 @@ def score_boats(
 
         parts = b.get("parts", "")
         if parts and parts not in ("なし", "-"):
-            notes.append(f"部品交換あり：{boat_num}号艇（{parts}）")
+            has_major_parts = any(kw in parts for kw in MAJOR_PARTS_KEYWORDS)
+            if has_major_parts and ex_t is not None and avg_ex is not None:
+                if (avg_ex - ex_t) >= 0.02:
+                    ex_score += 1.6 * w["motor_mult"]
+                    notes.append(f"🔧 整備ハマり上昇気配：{boat_num}号艇（{parts}＆展示良好）")
+                elif (ex_t - avg_ex) >= 0.05:
+                    ex_score -= 0.8 * w["motor_mult"]
+                    notes.append(f"部品交換あり：{boat_num}号艇（{parts}・展示やや重め）")
+                else:
+                    notes.append(f"部品交換あり：{boat_num}号艇（{parts}）")
+            else:
+                notes.append(f"部品交換あり：{boat_num}号艇（{parts}）")
 
         orig_score = 0.0
         ob = orig_clean.get(boat_num)
@@ -921,9 +1030,31 @@ def score_boats(
             rank = boaters_picks.index(boat_num)
             boaters_bonus = [6.0, 3.8, 2.2, 1.2, 0.8, 0.4][min(rank, 5)]
 
+        # 地元支部（ホーム水面）＆今節成績（直近着順リズム）の130%補正
+        is_local = bool(home_branch and b.get("branch") == home_branch)
+        local_bonus = 0.0
+        if is_local:
+            local_bonus = (1.6 if (rough_water or place in tricky_places) else 0.9) * w["skill_mult"]
+
+        s_res = b.get("series_results") or []
+        series_bonus = 0.0
+        if len(s_res) >= 2:
+            avg_fin = sum(s_res) / len(s_res)
+            wins_in_series = sum(1 for x in s_res if x == 1)
+            if avg_fin <= 2.0 or wins_in_series >= 2:
+                series_bonus = 1.7 * w["skill_mult"]
+                place_bonus_map[boat_num] = min(1.22, place_bonus_map.get(boat_num, 1.0) * 1.05)
+                fin_str = "-".join(str(x) for x in s_res[-4:])
+                notes.append(f"🔥 今節絶好調：{boat_num}号艇 {b['name']}（直近 {fin_str}着）")
+            elif avg_fin <= 2.7:
+                series_bonus = 0.85 * w["skill_mult"]
+            elif len(s_res) >= 3 and avg_fin >= 4.7:
+                series_bonus = -1.1 * w["skill_mult"]
+
         total = (
             course_score + skill_score + motor_score + ex_score
             + orig_score + weight_score + st_score + boaters_bonus
+            + local_bonus + series_bonus
         )
         results.append({
             "boat": boat_num, "name": b["name"], "class": b["class"],
@@ -931,7 +1062,27 @@ def score_boats(
             "ex_time": ex_t, "orig_label": orig_tags.get(boat_num, {}).get("label", ""),
             "orig_bonus": round(orig_score, 2), "score": round(total, 2),
             "boaters_boost": boaters_bonus,
+            "is_local": is_local, "series_results": s_res,
         })
+
+    # 2027-01-01 下関11R・蒲郡10R/11Rの学び反映：2コース実力者の差し一閃補正＆内〜中枠バランス
+    strong_2c = False
+    wind_wave_2sashi = (wind_speed >= 3.0 or wave_height >= 3.0)
+    b_by_num = {b["boat"]: b for b in boats}
+    for r in results:
+        if r["course"] == 2:
+            raw_b = b_by_num.get(r["boat"], {})
+            nat_w = parse_float(raw_b.get("nat_win"), 0.0) or 0.0
+            if r["class"] == "A1" or nat_w >= 6.20:
+                strong_2c = True
+                if wind_wave_2sashi:
+                    r["score"] = round(r["score"] + 1.4 * w["in_strength_mult"], 2)
+                    notes.append(f"🎯 2コース実力者の差し一閃（2-1-軸）警戒：{r['boat']}号艇 {r['name']}")
+            # イン逃げ時の2コース差し残し（2着・3着）を過小評価しすぎない下支え
+            place_bonus_map[r["boat"]] = max(place_bonus_map.get(r["boat"], 1.0), 1.04)
+        elif r["course"] == 3:
+            # センター3コースの王道2着（1-3-流し）を買い目ゼロにしない下支え
+            place_bonus_map[r["boat"]] = max(place_bonus_map.get(r["boat"], 1.0), 1.03)
 
     temperature = w["temperature"]
     max_s = max(r["score"] for r in results)
@@ -968,6 +1119,7 @@ def score_boats(
                 raw_pairs[(b2, b3)] = p2 * p3 * suji_factor(
                     c1, c2, c3, suji_mult=w["suji_mult"],
                     makuri_bias=makuri_bias, rough_water=rough_water,
+                    strong_2c=strong_2c, wind_wave_2sashi=wind_wave_2sashi,
                 )
         pair_sum = max(sum(raw_pairs.values()), 1e-9)
         for (b2, b3), val in raw_pairs.items():

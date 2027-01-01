@@ -205,12 +205,15 @@ def build_prompt(
             c_s = f"{od['chokusen']:.2f}" if od.get("chokusen") is not None else "-"
             orig_s = f" | オリジナル展示[1周:{i_s} 回り足:{m_s} 直線:{c_s} ({ot.get('label', '')})]"
 
+        local_s = " [地元]" if r.get("is_local") else ""
+        s_res = b.get("series_results") or []
+        series_s = f" | 今節:{'-'.join(str(x) for x in s_res[-4:])}着" if s_res else ""
         lines.append(
-            f"{b['boat']}号艇 {b['name']}({b['class']}) | 進入:{r.get('course')}C | 体重:{wt_s} | "
+            f"{b['boat']}号艇 {b['name']}({b['class']}){local_s} | 進入:{r.get('course')}C | 体重:{wt_s} | "
             f"全国:{b['nat_win']}(2連{b.get('nat_2ren')}%) 当地:{b['loc_win']}(2連{b.get('loc_2ren')}%) | "
             f"F/L:{b['F']}/{b['L']} 平均ST:{b['st_avg']} | "
             f"モータ2連:{b['motor_2ren']}% | 展示:{b['exhibit_time']} チルト:{b['tilt']} 展示ST:{b['st_exhibit']} 部品:{b['parts']}"
-            f"{orig_s} | AI勝率:{r.get('win_prob', 0)*100:.1f}%"
+            f"{series_s}{orig_s} | AI勝率:{r.get('win_prob', 0)*100:.1f}%"
         )
 
     if notes:
@@ -460,6 +463,47 @@ def generate_note_pack(place: str, date_str: str, pack_entries: list, budget_yen
                 break
 
     return {"ok": False, "error": last_err or "記事の作成に失敗しました。"}
+
+
+def build_backtest_x_post(place: str, date_str: str, rows: list) -> str:
+    """答え合わせ結果からX用の結果速報＆誠実反省ポストを0秒で自動生成（ジェミ姉口調・140字以内）"""
+    if not rows:
+        return ""
+    d_fmt = f"{int(date_str[4:6])}/{int(date_str[6:])}"
+    total_races = len(rows)
+    first_r, last_r = rows[0]["race"], rows[-1]["race"]
+    ev_bet = sum(1 for r in rows if r["ev_cost"] > 0)
+    ev_hits = sum(1 for r in rows if r["ev_hit"])
+    ev_cost = sum(r["ev_cost"] for r in rows)
+    ev_ret = sum(r["ev_return"] for r in rows)
+    ev_roi = (ev_ret / ev_cost * 100.0) if ev_cost > 0 else 0.0
+
+    top_hits = sum(1 for r in rows if r["top_hit"])
+    top_cost = sum(r["top_cost"] for r in rows)
+    top_ret = sum(r["top_return"] for r in rows)
+    top_roi = (top_ret / top_cost * 100.0) if top_cost > 0 else 0.0
+
+    tags = f"#競艇予想 #{place}競艇 #ボートレース予想"
+    if ev_cost > 0 and ev_roi >= 100.0:
+        body = (
+            f"【{d_fmt} {place} {first_r}〜{last_r}R 答え合わせ🎯】\n"
+            f"お宝厳選：{ev_hits}/{ev_bet}R的中・回収率{ev_roi:.0f}%（{ev_ret - ev_cost:+,}円）✨\n"
+            f"データ通りにハマってくれて嬉しい！この調子で明日も期待値重視でいくよ🚤"
+        )
+    elif top_roi >= 100.0:
+        body = (
+            f"【{d_fmt} {place} {first_r}〜{last_r}R 答え合わせ🎯】\n"
+            f"的中重視6点：{top_hits}/{total_races}R的中・回収率{top_roi:.0f}%✨\n"
+            f"しっかりプラスで着地できたよ！今夜の自動学習でさらに精度上げてくね🚤"
+        )
+    else:
+        body = (
+            f"【{d_fmt} {place} {first_r}〜{last_r}R 答え合わせ📊】\n"
+            f"お宝厳選 {ev_hits}/{ev_bet}R（{ev_roi:.0f}%）／6点 {top_hits}/{total_races}R（{top_roi:.0f}%）\n"
+            f"悔しい結果もしっかり公開！今夜のAI自動学習でズレを修正してやり返すよ🔥"
+        )
+    full = f"{body}\n{tags}"
+    return full[:140]
 
 
 def ask_gemini(prompt: str) -> str:

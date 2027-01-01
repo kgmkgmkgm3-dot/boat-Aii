@@ -522,26 +522,20 @@ div[data-baseweb="input"] input {
 # ============================================================
 # コア便利関数
 # ============================================================
-@st.cache_data(ttl=600, show_spinner=False)
-def fetch_active_places(date_str: str) -> list:
+@st.cache_data(ttl=300, show_spinner=False)
+def fetch_active_places_info(date_str: str) -> dict:
+    if hasattr(boat_ai, "fetch_active_places_safe"):
+        info = boat_ai.fetch_active_places_safe(date_str)
+        if info.get("active") or info.get("canceled"):
+            return info
     cache = boat_ai.load_daily_cache_file()
     if cache.get("date") == date_str and cache.get("active_places"):
-        return list(cache["active_places"])
+        return {"active": list(cache["active_places"]), "canceled": []}
+    return {"active": [], "canceled": []}
 
-    url = f"https://boatrace.jp/owpc/pc/race/index?hd={date_str}"
-    found = []
-    try:
-        soup = boat_ai.fetch_soup(url, retries=2, timeout=(8, 18))
-        for a in soup.select('a[href*="jcd="]'):
-            href = a.get("href", "")
-            m = re.search(r"jcd=(\d{2})", href)
-            if m:
-                name = code_to_place.get(m.group(1))
-                if name and name not in found:
-                    found.append(name)
-    except Exception:
-        pass
-    return found
+
+def fetch_active_places(date_str: str) -> list:
+    return fetch_active_places_info(date_str).get("active", [])
 
 
 @st.cache_data(ttl=21600, show_spinner=False)
@@ -635,7 +629,12 @@ def pick_chips(label: str, options: list, current_val, key: str, fmt_fn=None):
 
 def render_place_selector(date_obj: datetime.date, state_key: str, prefix: str, title: str) -> str:
     date_str = date_obj.strftime("%Y%m%d")
-    live_places = fetch_active_places(date_str)
+    place_info = fetch_active_places_info(date_str)
+    live_places = place_info.get("active", [])
+    canceled_places = place_info.get("canceled", [])
+
+    if canceled_places:
+        st.caption(f"🛡️ 本日中止・順延（自動除外済）：{'・'.join(canceled_places)}")
 
     if live_places:
         st.markdown(
@@ -1623,6 +1622,12 @@ if active_mode == "predict":
                 pct = r["win_prob"] * 100
                 bar_w = min(100, int(r["win_prob"] / max(max_prob, 0.01) * 100))
 
+                local_badge = ' <span class="class-tag" style="background:#DBEAFE;color:#1D4ED8;border-color:#93C5FD;">🏠地元</span>' if r.get("is_local") else ""
+                s_res = r.get("series_results") or raw.get("series_results") or []
+                series_badge = (
+                    f' <span class="class-tag" style="background:#FEF3C7;color:#92400E;border-color:#FCD34D;">今節{"-".join(str(x) for x in s_res[-4:])}</span>'
+                    if s_res else ""
+                )
                 card_cls = "wt-racer wt-racer-honmei" if mark == "◎" else "wt-racer"
                 c_cls = "class-tag class-a1" if r["class"] == "A1" else "class-tag"
                 boost_html = '<span class="boost-dot">★注目</span>' if r["boaters_boost"] > 0 else ""
@@ -1634,7 +1639,7 @@ if active_mode == "predict":
                     f'{boat_badge(r["boat"])}{mark_badge(mark)}'
                     f'<div style="min-width:0;">'
                     f'<span class="racer-name">{r["name"]}</span>'
-                    f'<span class="{c_cls}">{r["class"]}</span>{wt_html}{boost_html}{orig_badge}'
+                    f'<span class="{c_cls}">{r["class"]}</span>{local_badge}{series_badge}{wt_html}{boost_html}{orig_badge}'
                     f'</div></div>'
                     f'<div style="text-align:right;flex-shrink:0;">'
                     f'<div class="prob-val">{pct:.1f}%</div>'
@@ -2272,8 +2277,8 @@ elif active_mode == "backtest":
             '<div class="guide-card">'
             '<div class="guide-title">📊 答え合わせ＆自律学習</div>'
             '<div class="guide-step"><b>1.</b> 終わったレースをまとめて集計して回収率をチェック</div>'
-            '<div class="guide-step"><b>2.</b> 毎晩22:30に自動ロボットも裏で学習してくれます</div>'
-            '<div class="guide-step"><b>3.</b> 手動で「🧠 AIを自律学習させる」もいつでも使えます</div>'
+            '<div class="guide-step"><b>2.</b> 毎晩22:45に自動ロボットが全場・全Rを裏で学習してくれます</div>'
+            '<div class="guide-step"><b>3.</b> 結果からワンタップでX用の結果・反省ポストも作れます！</div>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -2347,6 +2352,12 @@ elif active_mode == "backtest":
                 f'</div>',
                 unsafe_allow_html=True,
             )
+
+            with st.expander("🐦 X用の結果・反省ポストをワンタップ作成", expanded=False):
+                bt_x_text = gemini_analyst.build_backtest_x_post(bt["place"], bt["date_str"], rows)
+                st.code(bt_x_text, language=None)
+                bt_x_url = f"https://twitter.com/intent/tweet?text={urllib.parse.quote(bt_x_text)}"
+                st.link_button("🐦 Xを開いてこのまま結果ポストする", bt_x_url, use_container_width=True)
 
             st.markdown(
                 '<div class="learn-box">'
@@ -2438,7 +2449,7 @@ else:
         f'<div class="race-hero-sub">毎晩の自動ロボット＆答え合わせ学習で進化した、今のAIの配点バランスです。</div>'
         f'<div class="chip-row">'
         f'<span class="info-chip info-chip-ok">累計学習レース：{ai_weights.get("trained_races", 0)}R</span>'
-        f'<span class="info-chip">自動ロボット 毎日22:30稼働</span>'
+        f'<span class="info-chip">自動ロボット 毎日22:45稼働（全場）</span>'
         f'</div></div>',
         unsafe_allow_html=True,
     )

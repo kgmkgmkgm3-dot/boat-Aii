@@ -81,7 +81,12 @@ def save_history(history: list, filepath: str = HISTORY_FILE) -> None:
 
 
 def fetch_active_places(date_str: str) -> list:
-    """指定日に開催中の全レース場名を取得"""
+    """指定日に開催中の全レース場名を取得（中止・順延の会場は自動除外）"""
+    if hasattr(boat_ai, "fetch_active_places_safe"):
+        info = boat_ai.fetch_active_places_safe(date_str)
+        if info.get("canceled"):
+            print(f"🛡️ 中止・順延を自動除外 ({date_str}): {'・'.join(info['canceled'])}")
+        return info.get("active", [])
     code_to_place = {code: name for name, code in boat_ai.PLACES.items()}
     url = f"https://boatrace.jp/owpc/pc/race/index?hd={date_str}"
     found = []

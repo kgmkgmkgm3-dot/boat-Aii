@@ -20,15 +20,35 @@ PLACES = {
     "芦屋": "21", "福岡": "22", "唐津": "23", "大村": "24",
 }
 
-PLACE_IN_STRENGTH = {
-    "桐生": 19.5, "戸田": 15.5, "江戸川": 15.0, "平和島": 16.5,
-    "多摩川": 19.0, "浜名湖": 19.0, "蒲郡": 21.0, "常滑": 21.0,
-    "津": 21.0, "三国": 20.5, "びわこ": 19.5, "住之江": 22.0,
-    "尼崎": 22.5, "鳴門": 19.0, "丸亀": 21.5, "児島": 21.5,
-    "宮島": 21.5, "徳山": 25.0, "下関": 23.5, "若松": 21.5,
-    "芦屋": 24.0, "福岡": 20.0, "唐津": 21.0, "大村": 26.0,
+# 全24場の水質・イン強度・風への弱さ・まくり傾向プロファイル
+PLACE_PROFILES = {
+    "桐生":   {"water": "淡水", "in_base": 19.5, "wind_vuln": 1.05, "makuri_bias": 1.08, "note": "淡水・赤城おろし注意、センターまくり決まりやすい"},
+    "戸田":   {"water": "淡水", "in_base": 15.5, "wind_vuln": 1.15, "makuri_bias": 1.25, "note": "日本一狭い淡水・イン受難で3〜4コースまくり天国"},
+    "江戸川": {"water": "汽水", "in_base": 15.0, "wind_vuln": 1.45, "makuri_bias": 1.18, "note": "日本一の難水面・川の流れ＆向かい風で波乱多発"},
+    "平和島": {"water": "海水", "in_base": 16.5, "wind_vuln": 1.25, "makuri_bias": 1.16, "note": "イン弱め・2コース差し＆センターまくりが効く"},
+    "多摩川": {"water": "淡水", "in_base": 19.0, "wind_vuln": 0.90, "makuri_bias": 1.12, "note": "日本一の静水面（淡水）・スピード戦＆軽量機力重視"},
+    "浜名湖": {"water": "汽水", "in_base": 19.0, "wind_vuln": 1.10, "makuri_bias": 1.12, "note": "広い水面でまくり差し決まりやすい・強風時は荒れ注意"},
+    "蒲郡":   {"water": "汽水", "in_base": 21.0, "wind_vuln": 0.95, "makuri_bias": 1.08, "note": "広くスピード戦になりやすいナイター・機力差が出やすい"},
+    "常滑":   {"water": "海水", "in_base": 21.0, "wind_vuln": 1.15, "makuri_bias": 1.02, "note": "追い風はイン鉄板・向かい風強まるとダッシュ警戒"},
+    "津":     {"water": "汽水", "in_base": 21.0, "wind_vuln": 1.15, "makuri_bias": 1.04, "note": "風の影響を受けやすい・追い風イン有利、向かい風波乱"},
+    "三国":   {"water": "淡水", "in_base": 20.5, "wind_vuln": 1.10, "makuri_bias": 1.05, "note": "淡水プール型・モーニングはイン強いが風吹くと差し警戒"},
+    "びわこ": {"water": "淡水", "in_base": 19.5, "wind_vuln": 1.20, "makuri_bias": 1.06, "note": "淡水でうねりが出やすく2コース差し・地元巧者が強い"},
+    "住之江": {"water": "淡水", "in_base": 22.0, "wind_vuln": 0.85, "makuri_bias": 0.98, "note": "硬い淡水でイン堅調・2・3着は機力とターン力勝負"},
+    "尼崎":   {"water": "淡水", "in_base": 22.5, "wind_vuln": 0.95, "makuri_bias": 1.04, "note": "静かな淡水プール・イン強いが3コースまくり差しも怖い"},
+    "鳴門":   {"water": "海水", "in_base": 19.0, "wind_vuln": 1.20, "makuri_bias": 1.15, "note": "海水＆潮の影響あり・イン流れやすく2差し・3まくり警戒"},
+    "丸亀":   {"water": "海水", "in_base": 21.5, "wind_vuln": 1.10, "makuri_bias": 1.06, "note": "海水ナイター・潮位変化あり、センター自在戦に注意"},
+    "児島":   {"water": "海水", "in_base": 21.5, "wind_vuln": 1.15, "makuri_bias": 1.04, "note": "潮の干満差が大きい海水・満潮時はイン、干潮時はスピード戦"},
+    "宮島":   {"water": "海水", "in_base": 21.5, "wind_vuln": 1.15, "makuri_bias": 1.05, "note": "干満差の大きい海水・イン基本だが潮変わりで荒れ注意"},
+    "徳山":   {"water": "海水", "in_base": 25.0, "wind_vuln": 0.95, "makuri_bias": 0.94, "note": "全国屈指のイン天国・1着固定から2・3着ヒモ選びがカギ"},
+    "下関":   {"water": "海水", "in_base": 23.5, "wind_vuln": 1.05, "makuri_bias": 0.98, "note": "イン優勢の海水ナイター・機力上位のセンター押さえ必須"},
+    "若松":   {"water": "海水", "in_base": 21.5, "wind_vuln": 1.15, "makuri_bias": 1.05, "note": "海水ナイター・強風時の1マークうねりで外枠ヒモ荒れ注意"},
+    "芦屋":   {"water": "淡水", "in_base": 24.0, "wind_vuln": 0.95, "makuri_bias": 0.96, "note": "モーニング淡水イン強水面・軽快な機力とST勝負"},
+    "福岡":   {"water": "汽水", "in_base": 20.0, "wind_vuln": 1.25, "makuri_bias": 1.06, "note": "独特なうねり水面・イン張り切れず2コース差しが全国屈指"},
+    "唐津":   {"water": "淡水", "in_base": 21.0, "wind_vuln": 1.10, "makuri_bias": 1.06, "note": "広大な淡水モーニング・イン基本だが伸び型センター注意"},
+    "大村":   {"water": "海水", "in_base": 26.0, "wind_vuln": 0.90, "makuri_bias": 0.92, "note": "日本一のイン最強水面・基本イン軸、強風時のみ穴警戒"},
 }
 
+PLACE_IN_STRENGTH = {p: info["in_base"] for p, info in PLACE_PROFILES.items()}
 OUTER_COURSE_BASE = {2: 11.5, 3: 10.0, 4: 8.0, 5: 4.0, 6: 0.5}
 
 HEADERS = {
@@ -47,6 +67,7 @@ DEFAULT_WEIGHTS = {
     "motor_mult": 1.0,
     "st_mult": 1.0,
     "weather_mult": 1.0,
+    "weight_mult": 1.0,
     "suji_mult": 1.0,
     "temperature": 14.5,
     "trained_races": 0,
@@ -60,17 +81,19 @@ WEIGHT_BOUNDS = {
     "motor_mult": (0.65, 1.50),
     "st_mult": (0.65, 1.45),
     "weather_mult": (0.50, 1.60),
+    "weight_mult": (0.40, 1.60),
     "suji_mult": (0.50, 1.50),
     "temperature": (11.5, 18.5),
 }
 
 WEIGHT_LABELS = {
-    "in_strength_mult": "インコース重視度",
-    "skill_mult": "選手の実力（勝率・級別）",
+    "in_strength_mult": "インコース重視度（場別クセ含む）",
+    "skill_mult": "選手の実力（勝率・2連率・級別）",
     "motor_mult": "モーター＆展示タイム",
-    "st_mult": "スタート力＆F持ち警戒",
-    "weather_mult": "気象補正（風・波・気温）",
-    "suji_mult": "展開のスジ（コース連動）",
+    "st_mult": "スタート力・壁の厚さ・F警戒",
+    "weather_mult": "気象補正（風向・風速・波高・気温）",
+    "weight_mult": "体重×水質（淡水/海水）バランス",
+    "suji_mult": "展開のスジ（まくり・差し連動）",
     "temperature": "勝負の絞り具合（低いほど本命寄り）",
 }
 
@@ -162,7 +185,7 @@ def save_weights(weights: dict, filepath: str = WEIGHTS_FILE) -> bool:
 
 
 # ============================================================
-# 公式データ取得（出走表・直前情報・気象・オッズ・結果）
+# 公式データ取得（出走表・直前情報・体重・気象・オッズ・結果）
 # ============================================================
 def parse_racelist(date: str, jcd: str, race: int) -> dict:
     url = f"https://boatrace.jp/owpc/pc/race/racelist?rno={race}&jcd={jcd}&hd={date}"
@@ -222,6 +245,7 @@ def parse_racelist(date: str, jcd: str, race: int) -> dict:
             "loc_2ren": loc_2ren,
             "motor_no": motor_no,
             "motor_2ren": motor_2ren,
+            "weight": None,
             "exhibit_time": None,
             "tilt": None,
             "parts": "",
@@ -261,10 +285,24 @@ def parse_beforeinfo(date: str, jcd: str, race: int) -> dict:
 
     tbodies = soup.select("tbody.is-fs12")
     for idx, tbody in enumerate(tbodies[:6], start=1):
-        tr = tbody.find("tr")
+        trs = tbody.find_all("tr")
+        tr = trs[0] if trs else None
         tds = tr.find_all("td") if tr else []
         if len(tds) < 8:
             continue
+
+        # 選手の当日体重（kg）＋調整重量を安全に取得
+        weight_txt = tds[3].get_text(strip=True)
+        weight_val = parse_float(weight_txt)
+        if weight_val is not None and not (38.0 <= weight_val <= 75.0):
+            weight_val = None
+        if weight_val is not None and len(trs) >= 3:
+            # 3行目の最初のセルに調整重量（例: 0.5 / 1.0）が入ることがある
+            adj_td = trs[2].find("td")
+            if adj_td:
+                adj_val = parse_float(adj_td.get_text(strip=True))
+                if adj_val is not None and 0.0 < adj_val <= 5.0:
+                    weight_val = round(weight_val + adj_val, 1)
 
         ex_time = parse_float(tds[4].get_text(strip=True))
         tilt = parse_float(tds[5].get_text(strip=True))
@@ -275,6 +313,7 @@ def parse_beforeinfo(date: str, jcd: str, race: int) -> dict:
             has_valid_exhibit = True
 
         exhibit_map[idx] = {
+            "weight": weight_val,
             "exhibit_time": ex_time,
             "tilt": tilt,
             "parts": parts_str,
@@ -301,7 +340,6 @@ def parse_beforeinfo(date: str, jcd: str, race: int) -> dict:
         if label and val:
             weather[label.get_text(strip=True)] = val.get_text(strip=True)
 
-        # 風向きアイコンのクラス（is-wind1〜17）を抽出
         img_tag = unit.select_one("p.weather1_bodyUnitImage")
         if img_tag:
             for cls_name in img_tag.get("class", []):
@@ -443,44 +481,59 @@ def parse_st_exhibit(st_text: str):
     return val, is_f, is_l
 
 
-def suji_factor(c1: int, c2: int, c3: int, suji_mult: float = 1.0) -> float:
-    """競艇特有の『展開のスジ（コース連動）』を学習倍率付きで反映する補正係数"""
+def suji_factor(
+    c1: int,
+    c2: int,
+    c3: int,
+    suji_mult: float = 1.0,
+    makuri_bias: float = 1.0,
+    rough_water: bool = False,
+) -> float:
+    """競艇特有の『展開のスジ（コース連動）』＋場別まくり傾向＋荒れ水面ヒモ荒れ補正"""
     base = 1.0
     if c1 == 1:
         if c2 in (2, 3):
             base *= 1.06
         if c3 in (2, 3, 4):
             base *= 1.03
+        if rough_water and c3 in (5, 6):
+            base *= 1.08
     elif c1 == 2:
         if c2 == 1:
-            base *= 1.12
+            base *= 1.13
         elif c2 == 3:
             base *= 1.05
     elif c1 == 3:
         if c2 in (1, 4):
-            base *= 1.10
+            base *= 1.10 * (1.0 + (makuri_bias - 1.0) * 0.4)
         elif c2 == 2:
-            base *= 0.94
+            base *= 0.93
+        if c3 in (4, 5):
+            base *= 1.04
     elif c1 == 4:
         if c2 in (1, 5):
-            base *= 1.10
+            base *= 1.12 * (1.0 + (makuri_bias - 1.0) * 0.5)
         elif c2 in (2, 3):
-            base *= 0.93
+            base *= 0.91
         if c3 in (1, 5, 6):
-            base *= 1.06
+            base *= 1.07
     elif c1 == 5:
         if c2 in (1, 6):
-            base *= 1.14
+            base *= 1.15
         if c3 in (1, 6):
             base *= 1.10
     elif c1 == 6:
         if c2 in (1, 5):
             base *= 1.10
-    return max(0.75, 1.0 + (base - 1.0) * suji_mult)
+
+    if rough_water and c3 in (5, 6):
+        base *= 1.05
+
+    return max(0.72, 1.0 + (base - 1.0) * suji_mult)
 
 
 # ============================================================
-# リアルタイム気象補正 ＋ 学習パラメータ対応スコア計算
+# 24場水質×風波×体重×壁の厚さ・まくり検知＋2段階スコア計算
 # ============================================================
 def extract_weather_metrics(weather: dict) -> dict:
     wind_speed = 0.0
@@ -513,11 +566,22 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
     w = sanitize_weights(weights)
     boats = data["boats"]
     place = data.get("place", "")
-    in_base = PLACE_IN_STRENGTH.get(place, 20.5) * w["in_strength_mult"]
+    profile = PLACE_PROFILES.get(
+        place,
+        {"water": "汽水", "in_base": 20.5, "wind_vuln": 1.0, "makuri_bias": 1.0, "note": ""},
+    )
+
+    water_type = profile["water"]
+    wind_vuln = profile["wind_vuln"]
+    makuri_bias = profile["makuri_bias"]
+    in_base = profile["in_base"] * w["in_strength_mult"]
 
     ex_times = [b["exhibit_time"] for b in boats if b.get("exhibit_time") is not None]
     avg_ex = sum(ex_times) / len(ex_times) if ex_times else None
     best_ex = min(ex_times) if ex_times else None
+
+    weight_vals = [b["weight"] for b in boats if b.get("weight") is not None]
+    avg_weight = sum(weight_vals) / len(weight_vals) if weight_vals else None
 
     wm = extract_weather_metrics(data.get("weather", {}))
     wind_speed = wm["wind_speed"]
@@ -525,23 +589,25 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
     air_temp = wm["air_temp"]
     wind_dir = wm["wind_dir"]
     w_mult = w["weather_mult"]
+    rough_water = (wind_speed >= 5.0) or (wave_height >= 5.0)
 
-    results = []
     notes = []
+    if profile["note"]:
+        notes.append(f"水面特性（{place}・{water_type}）：{profile['note']}")
 
     # 気象コンディションによる展開メモ
     if wind_speed >= 5.0:
         dir_txt = f"・{wind_dir}" if wind_dir else ""
-        notes.append(f"強風注意（風速 {wind_speed:.0f}m{dir_txt}）：イン信頼度ダウン・センター勢警戒")
+        notes.append(f"強風注意（風速 {wind_speed:.0f}m{dir_txt}）：イン信頼度ダウン・センター＆外枠ヒモ警戒")
     elif wind_speed >= 3.0 and wind_dir == "向かい風系":
         notes.append(f"向かい風（{wind_speed:.0f}m）：まくり決まりやすく3〜4コース警戒")
     elif wind_speed >= 3.0 and wind_dir == "追い風系":
         notes.append(f"追い風（{wind_speed:.0f}m）：イン先行＆2コース差しが効きやすい水面")
 
     if wave_height >= 5.0:
-        notes.append(f"高波警戒（波高 {wave_height:.0f}cm）：荒れ水面につきA1・地元巧者の操縦力重視")
+        notes.append(f"高波警戒（波高 {wave_height:.0f}cm）：荒れ水面につきA1・地元巧者＆安定体重を重視")
 
-    # 気温×モーター出力の相性補正係数
+    # 気温×モーター出力の相性補正
     temp_motor_boost = 1.0
     if air_temp is not None:
         if air_temp <= 14.0:
@@ -551,6 +617,42 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
             temp_motor_boost = 1.0 + 0.10 * w_mult
             notes.append(f"高温水面（気温 {air_temp:.1f}℃）：全体的に出足低下→上位モーターの差が出やすい")
 
+    # コース別の並びを把握して「壁の厚さ」「カドまくり気配」を事前分析
+    course_to_boat = {}
+    for b in boats:
+        c = b.get("st_course") or b["boat"]
+        course_to_boat[c] = b
+
+    wall_weak = False
+    c2_boat = course_to_boat.get(2)
+    if c2_boat:
+        c2_st = c2_boat.get("st_avg") if c2_boat.get("st_avg") is not None else 0.17
+        c2_ex_st, _, c2_is_l = parse_st_exhibit(c2_boat.get("st_exhibit", ""))
+        c2_f = str(c2_boat.get("F", ""))
+        if ("F1" in c2_f or "F2" in c2_f) or c2_st >= 0.185 or c2_is_l or (c2_ex_st is not None and c2_ex_st >= 0.21):
+            wall_weak = True
+
+    makuri_attackers = set()
+    for atk_c in (3, 4):
+        ab = course_to_boat.get(atk_c)
+        if not ab:
+            continue
+        ab_st = ab.get("st_avg") if ab.get("st_avg") is not None else 0.17
+        ab_ex_st, ab_is_f, _ = parse_st_exhibit(ab.get("st_exhibit", ""))
+        ab_ex = ab.get("exhibit_time")
+        ab_tilt = ab.get("tilt") or 0.0
+        fast_ex = (ab_ex is not None and avg_ex is not None and (avg_ex - ab_ex) >= 0.04)
+        fast_st = (ab_st <= 0.15) or (ab_ex_st is not None and ab_ex_st <= 0.10) or ab_is_f
+        if (wall_weak and (fast_ex or fast_st or ab_tilt >= 0.5)) or (fast_ex and fast_st):
+            makuri_attackers.add(ab["boat"])
+
+    if wall_weak and makuri_attackers:
+        atk_txt = "・".join(f"{n}号艇" for n in sorted(makuri_attackers))
+        notes.append(f"🔥 壁うす＆まくり警戒：2コース壁薄め→{atk_txt}の一撃＆外連動に注意")
+
+    results = []
+    place_bonus_map = {}
+
     for b in boats:
         boat_num = b["boat"]
         course = b.get("st_course") or boat_num
@@ -558,41 +660,58 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
         if b.get("st_course") and b["st_course"] != boat_num:
             notes.append(f"進入変化：{boat_num}号艇が {course}コース進入（展示）")
 
-        # 1. コース点＋気象（風速・風向・波高）補正
+        # 1. コース点＋24場クセ＋気象（風速・風向・波高）補正
         if course == 1:
             course_score = in_base
             if wind_speed >= 5.0:
-                course_score -= 2.6 * w_mult
+                course_score -= 2.6 * wind_vuln * w_mult
             if wind_speed >= 3.0 and wind_dir == "向かい風系":
-                course_score -= 1.4 * w_mult
+                course_score -= 1.5 * wind_vuln * w_mult
             elif wind_speed >= 3.0 and wind_dir == "追い風系":
-                course_score += 0.9 * w_mult
+                course_score += 1.0 * (2.0 - wind_vuln * 0.5) * w_mult
             if wave_height >= 5.0:
-                course_score -= 1.8 * w_mult
+                course_score -= 1.8 * wind_vuln * w_mult
+            if wall_weak and makuri_attackers:
+                course_score -= 1.8 * w["st_mult"]
         else:
             course_score = OUTER_COURSE_BASE.get(course, 0.5)
+            if course in (3, 4):
+                course_score *= makuri_bias
             if wind_speed >= 5.0 and course in (3, 4):
-                course_score += 1.6 * w_mult
+                course_score += 1.6 * wind_vuln * w_mult
             if wind_speed >= 3.0 and wind_dir == "向かい風系" and course in (3, 4):
-                course_score += 1.2 * w_mult
+                course_score += 1.3 * wind_vuln * w_mult
             elif wind_speed >= 3.0 and wind_dir == "追い風系" and course == 2:
-                course_score += 1.1 * w_mult
+                course_score += 1.2 * w_mult
             if wave_height >= 5.0 and course in (2, 3, 4):
-                course_score += 0.8 * w_mult
+                course_score += 0.8 * wind_vuln * w_mult
+            if boat_num in makuri_attackers:
+                course_score += 1.9 * w["st_mult"]
 
-        # 2. 選手実力（全国・当地・級別）＋荒れ水面時の操縦力補正
+        # 2. 選手実力（全国勝率・当地勝率・級別＋2連率）＋荒れ水面操縦力
         nat_win = b.get("nat_win") if b.get("nat_win") is not None else 5.0
         loc_win = b.get("loc_win") if b.get("loc_win") is not None else nat_win
         if loc_win == 0.0:
             loc_win = nat_win
+        nat_2ren = b.get("nat_2ren") if b.get("nat_2ren") is not None else 33.0
+        loc_2ren = b.get("loc_2ren") if b.get("loc_2ren") is not None else nat_2ren
+        if loc_2ren == 0.0:
+            loc_2ren = nat_2ren
+
         class_bonus = {"A1": 3.2, "A2": 1.4, "B1": 0.0, "B2": -2.5}.get(b.get("class", ""), 0.0)
-        skill_score = (nat_win * 3.5 + loc_win * 1.3 + class_bonus) * w["skill_mult"]
+        ren2_score = ((nat_2ren - 33.0) * 0.05 + (loc_2ren - 33.0) * 0.025)
+        skill_score = (nat_win * 3.5 + loc_win * 1.3 + class_bonus + ren2_score) * w["skill_mult"]
 
         if wave_height >= 5.0:
             if b.get("class") == "A1":
-                skill_score += 1.2 * w_mult
+                skill_score += 1.3 * w_mult
             if loc_win >= nat_win + 0.4:
-                skill_score += 0.9 * w_mult
+                skill_score += 1.0 * w_mult
+
+        # 2・3着（ヒモ）の絡みやすさ補正係数（2連率が高い選手は2・3着で強い）
+        ren2_blend = nat_2ren * 0.7 + loc_2ren * 0.3
+        place_mult = max(0.86, min(1.18, 1.0 + (ren2_blend - 34.0) * 0.0055))
+        place_bonus_map[boat_num] = place_mult
 
         # 3. モーター＆展示タイム（気温との相性を掛け合わせ）
         motor_2ren = b.get("motor_2ren") if b.get("motor_2ren") is not None else 33.0
@@ -609,14 +728,30 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
 
         tilt = b.get("tilt")
         if tilt is not None and tilt >= 0.5:
-            ex_score += 1.2 * w["motor_mult"]
+            ex_score += 1.3 * w["motor_mult"]
             notes.append(f"チルト跳ね：{boat_num}号艇（{tilt:+.1f}）まくり警戒")
 
         parts = b.get("parts", "")
         if parts and parts not in ("なし", "-"):
             notes.append(f"部品交換あり：{boat_num}号艇（{parts}）")
 
-        # 4. スタート力＆F/L警戒
+        # 4. 体重×水質×風波バランス補正
+        weight_score = 0.0
+        wt = b.get("weight")
+        if wt is not None and avg_weight is not None:
+            diff_w = avg_weight - wt  # 軽いほどプラス
+            if rough_water:
+                # 荒れ水面は軽すぎると跳ねやすく、重めが安定
+                weight_score = max(-1.5, min(1.5, -diff_w * 0.20 * w["weight_mult"]))
+            elif water_type == "淡水":
+                # 淡水・穏やか水面は軽量選手が伸びやすい
+                weight_score = max(-2.4, min(2.4, diff_w * 0.45 * w["weight_mult"]))
+                if diff_w >= 3.0:
+                    notes.append(f"淡水×軽量アドバンテージ：{boat_num}号艇（{wt:.1f}kg / 平均比-{diff_w:.1f}kg）")
+            else:
+                weight_score = max(-1.6, min(1.6, diff_w * 0.25 * w["weight_mult"]))
+
+        # 5. スタート力＆F/L警戒
         st_avg = b.get("st_avg") if b.get("st_avg") is not None else 0.17
         st_score = (0.17 - st_avg) * 50.0 * w["st_mult"]
 
@@ -640,54 +775,65 @@ def score_boats(data: dict, boaters_picks: list = None, weights: dict = None) ->
             elif st_ex_val >= 0.25:
                 st_score -= 2.2 * w["st_mult"]
 
-        # 5. ボーターズ注目艇ブースト
+        # 6. ボーターズ注目艇ブースト
         boaters_bonus = 0.0
         if boat_num in boaters_picks:
             rank = boaters_picks.index(boat_num)
             boaters_bonus = [6.0, 3.8, 2.2, 1.2, 0.8, 0.4][min(rank, 5)]
 
-        total = course_score + skill_score + motor_score + ex_score + st_score + boaters_bonus
+        total = course_score + skill_score + motor_score + ex_score + weight_score + st_score + boaters_bonus
         results.append({
             "boat": boat_num,
             "name": b["name"],
             "class": b["class"],
             "course": course,
             "motor": motor_2ren,
+            "weight": wt,
             "ex_time": ex_t,
             "score": round(total, 2),
             "boaters_boost": boaters_bonus,
         })
 
+    # 2段階確率モデル（1着＝win_weights ／ 2・3着＝place_weights＋展開スジ）
     temperature = w["temperature"]
     max_s = max(r["score"] for r in results)
-    weights_exp = {r["boat"]: math.exp((r["score"] - max_s) / temperature) for r in results}
-    sum_w = sum(weights_exp.values())
+    win_weights = {r["boat"]: math.exp((r["score"] - max_s) / temperature) for r in results}
+    sum_w = sum(win_weights.values())
     for r in results:
-        r["win_prob"] = weights_exp[r["boat"]] / sum_w
+        r["win_prob"] = win_weights[r["boat"]] / sum_w
 
-    # 展開のスジ（コース連動）を組み込んだ3連単確率計算
+    place_weights = {
+        r["boat"]: win_weights[r["boat"]] * place_bonus_map.get(r["boat"], 1.0)
+        for r in results
+    }
+
     boat_to_course = {r["boat"]: r["course"] for r in results}
     trifecta_probs = {}
     boats_list = [r["boat"] for r in results]
 
     for b1 in boats_list:
-        p1 = weights_exp[b1] / sum_w
-        rem1 = sum_w - weights_exp[b1]
+        p1 = win_weights[b1] / sum_w
+        rem1 = max(sum(place_weights[x] for x in boats_list if x != b1), 1e-9)
         c1 = boat_to_course[b1]
         raw_pairs = {}
         for b2 in boats_list:
             if b2 == b1:
                 continue
-            p2 = weights_exp[b2] / rem1
-            rem2 = rem1 - weights_exp[b2]
+            p2 = place_weights[b2] / rem1
+            rem2 = max(rem1 - place_weights[b2], 1e-9)
             c2 = boat_to_course[b2]
             for b3 in boats_list:
                 if b3 == b1 or b3 == b2:
                     continue
-                p3 = weights_exp[b3] / rem2
+                p3 = place_weights[b3] / rem2
                 c3 = boat_to_course[b3]
-                raw_pairs[(b2, b3)] = p2 * p3 * suji_factor(c1, c2, c3, w["suji_mult"])
-        pair_sum = sum(raw_pairs.values())
+                raw_pairs[(b2, b3)] = p2 * p3 * suji_factor(
+                    c1, c2, c3,
+                    suji_mult=w["suji_mult"],
+                    makuri_bias=makuri_bias,
+                    rough_water=rough_water,
+                )
+        pair_sum = max(sum(raw_pairs.values()), 1e-9)
         for (b2, b3), val in raw_pairs.items():
             trifecta_probs[(b1, b2, b3)] = p1 * (val / pair_sum)
 
@@ -753,7 +899,6 @@ def analyze_market_distortion(trifecta_probs: dict, odds_map: dict) -> dict:
         detail_map[comb] = info
 
         if prob >= 0.03 and ev >= 1.10:
-            # 期待値と歪み倍率の両方を加味したスコア順
             rank_score = ev * 0.72 + value_ratio * 0.28
             ev_candidates.append((rank_score, comb, prob, odd, ev))
 
@@ -762,7 +907,6 @@ def analyze_market_distortion(trifecta_probs: dict, odds_map: dict) -> dict:
 
     ev_candidates.sort(key=lambda x: x[0], reverse=True)
     ev_picks = [(c, p, o, e) for _, c, p, o, e in ev_candidates]
-
     trap_candidates.sort(key=lambda x: x["market_prob"], reverse=True)
 
     return {
@@ -881,12 +1025,10 @@ def _evaluate_weights_on_records(race_records: list, w: dict, bet_unit: int = 10
         ranked, trifecta_probs, _ = score_boats(data, [], weights=w)
         win_prob_map = {r["boat"]: r["win_prob"] for r in ranked}
 
-        # 実際の1着と3連単に対する予測精度（対数尤度）
         p_first = sum(win_prob_map.get(b, 0.0) for b in win_first_boats)
         p_tri = sum(trifecta_probs.get(c, 0.0) for c in win_combos)
         log_prob_sum += 0.55 * math.log(max(p_first, 1e-4)) + 0.45 * math.log(max(p_tri, 1e-5))
 
-        # 買い目シミュレーション
         top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
         top_bets = [c for c, _ in top_prob]
         top_cost += len(top_bets) * bet_unit
@@ -909,13 +1051,11 @@ def _evaluate_weights_on_records(race_records: list, w: dict, bet_unit: int = 10
     ev_roi = (ev_return / ev_cost * 100.0) if ev_cost > 0 else 0.0
     top_roi = (top_return / top_cost * 100.0) if top_cost > 0 else 0.0
 
-    # 少ないレース数での暴走（過学習）を防ぐ正則化ペナルティ
     reg = 0.0
-    for k in ("in_strength_mult", "skill_mult", "motor_mult", "st_mult", "weather_mult", "suji_mult"):
+    for k in ("in_strength_mult", "skill_mult", "motor_mult", "st_mult", "weather_mult", "weight_mult", "suji_mult"):
         reg += (w[k] - DEFAULT_WEIGHTS[k]) ** 2
     reg += ((w["temperature"] - DEFAULT_WEIGHTS["temperature"]) / 6.0) ** 2
 
-    # 予測の正確さ（メイン）＋ 回収率の改善（サブ） - 暴走防止
     roi_bonus = (min(ev_roi, 250.0) / 100.0) * 0.10 + (min(top_roi, 200.0) / 100.0) * 0.08
     objective = avg_log_prob + roi_bonus - 0.18 * reg
 
@@ -948,7 +1088,6 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
     best_w = copy.deepcopy(base_w)
     best_metrics = copy.deepcopy(before_metrics)
 
-    # 1パス目：やや大きめの幅で方向を探す → 2パス目：細かく仕上げる
     step_schedules = [
         {
             "in_strength_mult": 0.08,
@@ -956,6 +1095,7 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
             "motor_mult": 0.10,
             "st_mult": 0.10,
             "weather_mult": 0.12,
+            "weight_mult": 0.15,
             "suji_mult": 0.12,
             "temperature": 1.0,
         },
@@ -965,6 +1105,7 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
             "motor_mult": 0.05,
             "st_mult": 0.05,
             "weather_mult": 0.06,
+            "weight_mult": 0.08,
             "suji_mult": 0.06,
             "temperature": 0.5,
         },
@@ -984,7 +1125,6 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
                     best_w = cand_w
                     best_metrics = cand_m
 
-    # 学習メタデータを更新
     jst = datetime.timezone(datetime.timedelta(hours=9))
     now_str = datetime.datetime.now(jst).strftime("%Y/%m/%d %H:%M")
     best_w["trained_races"] = base_w.get("trained_races", 0) + len(race_records)
@@ -1021,11 +1161,10 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
 
 def main():
     today_str = datetime.datetime.now().strftime("%Y%m%d")
-    parser = argparse.ArgumentParser(description="競艇AI Ver.3（気象補正＋オッズ歪み＋自律学習）")
+    parser = argparse.ArgumentParser(description="競艇AI Ver.4（24場水質＋体重＋壁まくり検知＋自律学習）")
     parser.add_argument("--place", required=True, help="開催場 (例: 平和島)")
     parser.add_argument("--race", required=True, type=int, help="レース番号 (1〜12)")
     parser.add_argument("--date", default=today_str, help=f"開催日 YYYYMMDD (省略時は今日: {today_str})")
-    parser.add_argument("--retry", action="store_true", help="直前情報が未更新なら2分おきに最大4回リトライ")
     parser.add_argument("--boaters", default="", help="ボーターズ注目艇 (例: 1,4,3)")
     parser.add_argument("--ai", action="store_true", help="Gemini AIによる展開推理＆勝負度判定を実行する")
     args = parser.parse_args()

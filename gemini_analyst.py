@@ -1,12 +1,15 @@
 import base64
+import io
 import json
 import os
 import re
+import time
 import requests
 import boat_ai
 
 CANDIDATE_MODELS = [
     "gemini-flash-latest",
+    "gemini-2.5-flash",
     "gemini-3-flash-preview",
 ]
 
@@ -23,96 +26,136 @@ def load_api_key() -> str:
     return ""
 
 
-def extract_orig_exhibit_from_images(images: list) -> dict:
-    """最大6枚のスクショ画像から1〜6号艇のオリジナル展示（1周・まわり足・直線）を合体して自動抽出"""
+def _compress_image_for_vision(image_bytes: bytes, mime_type: str = "image/png") -> tuple:
+    """iPhoneの高画質スクショを数字クッキリなまま約1/10サイズに軽量化（4Gでも爆速＆安定）"""
+    try:
+        from PIL import Image
+
+        img = Image.open(io.BytesIO(image_bytes))
+        if img.mode in ("RGBA", "P", "LA"):
+            bg = Image.new("RGB", img.size, (255, 255, 255))
+            if img.mode == "P":
+                img = img.convert("RGBA")
+            bg.paste(img, mask=img.split()[-1] if img.mode in ("RGBA", "LA") else None)
+            img = bg
+        elif img.mode != "RGB":
+            img = img.convert("RGB")
+
+        max_side = 1400
+        w, h = img.size
+        if max(w, h) > max_side:
+            scale = max_side / float(max(w, h))
+            img = img.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
+
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=88, optimize=True)
+        return buf.getvalue(), "image/jpeg"
+    except Exception:
+        safe_mime = mime_type if mime_type and mime_type.startswith("image/") else "image/png"
+        return image_bytes, safe_mime
+
+
+def extract_orig_exhibit_from_image(image_bytes: bytes, mime_type: str = "image/png") -> dict:
+    """1枚のスクショ画像から1〜6号艇のオリジナル展示（1周・回り足・直線）を一発で正確に抽出"""
     api_key = load_api_key()
     if not api_key:
         return {"ok": False, "error": "Gemini APIキーが未設定です。", "data": {}}
 
-    if not images:
-        return {"ok": False, "error": "画像が選択されていません。", "data": {}}
+    comp_bytes, safe_mime = _compress_image_for_vision(image_bytes, mime_type)
+    b64_img = base64.b64encode(comp_bytes).decode("utf-8")
 
-    picked_images = images[:6]
+    prompt = """この1枚の画像は、日本の競艇（ボートレース）の「オリジナル展示データ」のスクリーンショットです。
+画像の下部などに広告バナーがあっても無視し、表の中の1号艇〜6号艇（枠 1〜6）それぞれの以下3つの数値だけを正確に読み取ってください。
 
-    prompt = f"""これら合計{len(picked_images)}枚の画像は、日本の競艇（ボートレース）の「オリジナル展示データ」のスクリーンショットです。
-（1画面に収まりきらないため、1〜6号艇が複数枚の画像に分かれて写っている場合があります）
-すべての画像を総合して、1号艇〜6号艇それぞれの以下の3つのタイムの数値を正確に読み取り、1つのJSONに統合してください。
-
-- isshu: 1周タイム（一周タイム、例: 36.41 や 37.12 など20〜50秒台）
-- mawari: まわり足タイム（回り足・半周タイム、例: 5.42 や 6.10 など2〜15秒台）
-- chokusen: 直線タイム（例: 6.22 や 7.15 など2〜15秒台）
+- isshu: 「1周」列の数値（例: 36.41 など20〜50秒台。ハイフン「-」や空欄なら null）
+- mawari: 「回り足」（まわり足）列の数値（例: 5.28 や 6.10 など2〜15秒台）
+- chokusen: 「直線」列の数値（例: 7.02 や 6.22 など2〜15秒台）
 
 【重要ルール】
-1. 複数の画像にまたがって1〜6号艇が載っている場合は、すべての艇の情報を漏れなく合体してください。
-2. 同じ艇が複数枚に写っている場合は、より鮮明に読める数値を採用してください。
-3. どの画像にも載っていない項目や読めない項目は無理に推測せず null にしてください。
-4. 必ず以下のJSON形式のみを出力してください（余計な文章やマークダウン記号は不要です）。
-5. 展示タイム（6.75など）と直線タイムの両方がある場合は、必ず「直線」と書かれた列を chokusen に入れてください。
+1. 「展示」列（例: 6.57）は展示タイムなので絶対に chokusen に入れないでください。「直線」と書かれた列を chokusen に入れてください。
+2. 「-」や空欄、読めない箇所は無理に推測せず null にしてください。
+3. 必ず以下のJSON形式のみを出力してください（余計な文章不要）。
 
-{{
-  "1": {{"isshu": 36.41, "mawari": 5.42, "chokusen": 6.22}},
-  "2": {{"isshu": 36.65, "mawari": 5.55, "chokusen": 6.30}},
-  "3": {{"isshu": null, "mawari": null, "chokusen": null}},
-  "4": {{"isshu": null, "mawari": null, "chokusen": null}},
-  "5": {{"isshu": null, "mawari": null, "chokusen": null}},
-  "6": {{"isshu": null, "mawari": null, "chokusen": null}}
-}}
+{
+  "1": {"isshu": null, "mawari": 5.28, "chokusen": 7.14},
+  "2": {"isshu": null, "mawari": 5.47, "chokusen": 7.09},
+  "3": {"isshu": null, "mawari": 5.35, "chokusen": 7.16},
+  "4": {"isshu": null, "mawari": 5.33, "chokusen": 7.02},
+  "5": {"isshu": null, "mawari": 5.54, "chokusen": 7.15},
+  "6": {"isshu": null, "mawari": 5.54, "chokusen": 7.13}
+}
 """
-
-    req_parts = [{"text": prompt}]
-    for img_bytes, mime_type in picked_images:
-        b64_img = base64.b64encode(img_bytes).decode("utf-8")
-        safe_mime = mime_type if mime_type and mime_type.startswith("image/") else "image/png"
-        req_parts.append({"inline_data": {"mime_type": safe_mime, "data": b64_img}})
 
     last_err = ""
     for model in CANDIDATE_MODELS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         payload = {
-            "contents": [{"parts": req_parts}],
+            "contents": [
+                {
+                    "parts": [
+                        {"text": prompt},
+                        {"inline_data": {"mime_type": safe_mime, "data": b64_img}},
+                    ]
+                }
+            ],
             "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": 1024,
+                "temperature": 0.0,
+                "maxOutputTokens": 4096,
                 "responseMimeType": "application/json",
             },
         }
-        try:
-            res = requests.post(url, json=payload, timeout=55)
-            if res.status_code != 200:
-                last_err = f"{model}: HTTP {res.status_code}"
-                continue
+        for attempt in range(2):
+            try:
+                res = requests.post(url, json=payload, timeout=45)
+                if res.status_code != 200:
+                    last_err = f"{model}: HTTP {res.status_code}"
+                    if res.status_code in (429, 500, 503) and attempt == 0:
+                        time.sleep(1.0)
+                        continue
+                    break
 
-            body = res.json()
-            candidates = body.get("candidates", [])
-            if not candidates:
-                last_err = f"{model}: 応答なし"
-                continue
+                body = res.json()
+                candidates = body.get("candidates", [])
+                if not candidates:
+                    last_err = f"{model}: 応答なし"
+                    break
 
-            parts = candidates[0].get("content", {}).get("parts", [])
-            raw_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-            if not raw_text:
-                last_err = f"{model}: テキスト空"
-                continue
+                parts = candidates[0].get("content", {}).get("parts", [])
+                raw_text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+                if not raw_text:
+                    last_err = f"{model}: テキスト空"
+                    if attempt == 0:
+                        time.sleep(0.6)
+                        continue
+                    break
 
-            m = re.search(r"\{.*\}", raw_text, re.DOTALL)
-            json_str = m.group(0) if m else raw_text
-            parsed = json.loads(json_str)
-            if "boats" in parsed and isinstance(parsed["boats"], dict):
-                parsed = parsed["boats"]
+                m = re.search(r"\{.*\}", raw_text, re.DOTALL)
+                json_str = m.group(0) if m else raw_text
+                parsed = json.loads(json_str)
+                if "boats" in parsed and isinstance(parsed["boats"], dict):
+                    parsed = parsed["boats"]
 
-            clean_data = boat_ai.normalize_orig_exhibit(parsed)
-            if clean_data:
-                return {"ok": True, "data": clean_data, "model": model, "error": ""}
-            last_err = "画像から1周・まわり足・直線タイムの数値を見つけられませんでした。"
-        except Exception as e:
-            last_err = f"{model}: {e}"
+                clean_data = boat_ai.normalize_orig_exhibit(parsed)
+                if clean_data:
+                    return {"ok": True, "data": clean_data, "model": model, "error": ""}
+                last_err = "1周・回り足・直線の数値を見つけられませんでした。"
+                break
+            except Exception as e:
+                last_err = f"{model}: {e}"
+                if attempt == 0:
+                    time.sleep(0.6)
+                    continue
+                break
 
     return {"ok": False, "error": last_err or "画像の読み取りに失敗しました。", "data": {}}
 
 
-def extract_orig_exhibit_from_image(image_bytes: bytes, mime_type: str = "image/png") -> dict:
-    """1枚読み取り用（後方互換）"""
-    return extract_orig_exhibit_from_images([(image_bytes, mime_type)])
+def extract_orig_exhibit_from_images(images: list) -> dict:
+    """後方互換用（先頭1枚を読み取る）"""
+    if not images:
+        return {"ok": False, "error": "画像が選択されていません。", "data": {}}
+    b, m = images[0]
+    return extract_orig_exhibit_from_image(b, m)
 
 
 def build_prompt(

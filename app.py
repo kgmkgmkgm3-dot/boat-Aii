@@ -78,307 +78,381 @@ st.markdown(
 #MainMenu, footer, header { visibility: hidden; }
 .stDeployButton { display: none; }
 
+/* ============================================================
+   BOAT AI — ⑦ Warm Ivory × Obsidian Black & Champagne Gold
+   130点モバイル視認性＆iPhoneダークモード完全耐性テーマ
+   ============================================================ */
 .stApp,
 [data-testid="stAppViewContainer"],
 [data-testid="stHeader"] {
-    background-color: #F1F5F9 !important;
-    color: #0F172A !important;
+    background-color: #F7F4EE !important;
+    color: #141519 !important;
 }
 
 html, body, [class*="css"] {
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
     font-variant-numeric: tabular-nums;
-    color: #0F172A;
+    color: #141519;
+    -webkit-font-smoothing: antialiased;
 }
 .block-container {
-    padding-top: 0.85rem;
-    padding-bottom: 3.5rem;
+    padding-top: 0.9rem;
+    padding-bottom: 3.6rem;
     max-width: 680px;
 }
 
 .stMarkdown, .stMarkdown p, .stMarkdown li, .stMarkdown h1, .stMarkdown h2, .stMarkdown h3,
 .stCheckbox label, .stToggle label, .stSelectbox label, .stDateInput label,
 .stMultiSelect label, .stTextInput label, .stFileUploader label,
-[data-testid="stWidgetLabel"] p,
-[data-testid="stExpander"] summary,
-[data-testid="stExpander"] summary p {
-    color: #0F172A !important;
+[data-testid="stWidgetLabel"] p {
+    color: #141519 !important;
 }
 [data-testid="stCaptionContainer"] p,
 .stCaption {
-    color: #475569 !important;
+    color: #6E675C !important;
+    font-size: 12px !important;
 }
 
+/* エキスパンダー：漆黒×シャンパンゴールド見出し＋純白ボディ */
 [data-testid="stExpander"] {
     background-color: #FFFFFF !important;
-    border: 1px solid #CBD5E1 !important;
-    border-radius: 12px !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    border: 1.5px solid #DEC68B !important;
+    border-radius: 15px !important;
+    overflow: hidden !important;
+    box-shadow: 0 4px 16px rgba(20, 21, 25, 0.06) !important;
+    margin-bottom: 10px !important;
 }
 [data-testid="stExpander"] summary,
 [data-testid="stExpander"] details summary {
+    background: linear-gradient(135deg, #1F2128 0%, #101116 100%) !important;
+    color: #F3D58A !important;
+    border-bottom: 2px solid #C59B43 !important;
+    padding: 12px 15px !important;
+    font-weight: 800 !important;
+}
+[data-testid="stExpander"] summary p,
+[data-testid="stExpander"] summary span,
+[data-testid="stExpander"] details summary p {
+    color: #F3D58A !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.02em;
+}
+[data-testid="stExpander"] summary svg {
+    fill: #F3D58A !important;
+    color: #F3D58A !important;
+}
+[data-testid="stExpanderDetails"] {
     background-color: #FFFFFF !important;
-    color: #0F172A !important;
-    border-radius: 12px !important;
+    color: #141519 !important;
+    padding-top: 10px !important;
 }
 
 /* コピー用コードブロックをスマホで折り返し＆見やすく */
 .stCode pre, [data-testid="stCode"] pre {
     white-space: pre-wrap !important;
     word-break: break-word !important;
-    background-color: #F8FAFC !important;
-    color: #0F172A !important;
-    border: 1.5px solid #CBD5E1 !important;
-    border-radius: 10px !important;
+    background-color: #FAF8F3 !important;
+    color: #141519 !important;
+    border: 1.5px solid #E4D8BF !important;
+    border-radius: 11px !important;
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif !important;
     font-size: 13px !important;
     line-height: 1.65 !important;
 }
 .stCode code, [data-testid="stCode"] code {
-    color: #0F172A !important;
+    color: #141519 !important;
     white-space: pre-wrap !important;
 }
 
 [data-testid="stFileUploaderDropzone"] {
-    background-color: #F8FAFC !important;
-    border: 1.5px dashed #94A3B8 !important;
-    border-radius: 10px !important;
-    color: #334155 !important;
+    background-color: #FAF8F3 !important;
+    border: 1.5px dashed #C59B43 !important;
+    border-radius: 12px !important;
+    color: #3D3830 !important;
 }
 [data-testid="stFileUploaderDropzone"] small,
 [data-testid="stFileUploaderDropzone"] span,
 [data-testid="stFileUploaderDropzone"] div {
-    color: #334155 !important;
+    color: #3D3830 !important;
 }
 [data-testid="stFileUploaderDropzone"] button {
-    background-color: #FFFFFF !important;
-    color: #0F172A !important;
-    border: 1.5px solid #0284C7 !important;
+    background-color: #141519 !important;
+    color: #F3D58A !important;
+    border: 1.5px solid #C59B43 !important;
     font-weight: 800 !important;
 }
 
+/* ブランドヘッダー：大人のアイボリー＆黒金プロ仕様 */
 .brand-bar {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 4px 2px 12px 2px;
-    border-bottom: 2px solid #E2E8F0;
-    margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 4px 2px 13px 2px;
+    border-bottom: 1.5px solid #E3D7BF;
+    margin-bottom: 14px;
 }
-.brand-title { font-size: 22px; font-weight: 900; letter-spacing: 0.05em; color: #0F172A; }
-.brand-accent { color: #0284C7; }
+.brand-left { display: flex; align-items: center; gap: 10px; }
+.brand-emblem {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, #22252D 0%, #101116 100%);
+    border: 1.5px solid #C59B43;
+    color: #F3D58A; font-weight: 900; font-size: 15px;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 10px rgba(20, 21, 25, 0.16);
+    flex-shrink: 0;
+}
+.brand-title {
+    font-size: 22px; font-weight: 900; letter-spacing: 0.08em; color: #141519;
+    line-height: 1.08;
+}
+.brand-accent { color: #B28426; }
+.brand-sub {
+    font-size: 9px; font-weight: 800; letter-spacing: 0.14em; color: #8A7F6D;
+    margin-top: 2px;
+}
 .brand-tag {
-    font-size: 11px; font-weight: 800; padding: 4px 11px; border-radius: 999px;
-    background: #E0F2FE; color: #0369A1;
-    border: 1px solid #7DD3FC;
+    font-size: 11px; font-weight: 800; padding: 5px 12px; border-radius: 999px;
+    background: linear-gradient(135deg, #1F2128 0%, #101116 100%);
+    color: #F3D58A;
+    border: 1.5px solid #C59B43;
+    box-shadow: 0 3px 10px rgba(20, 21, 25, 0.14);
+    letter-spacing: 0.03em;
+    white-space: nowrap;
 }
 
-/* 全ボタンをダークモード完全防止 */
+/* 全ボタン：純白×ウォームゴールド枠 / 選択中は漆黒×ゴールド（ダークモード完全耐性） */
 .stButton button,
 .stDownloadButton button,
 [data-testid="stPopover"] button,
 button[data-testid="stBaseButton-secondary"] {
-    border-radius: 11px !important;
+    border-radius: 12px !important;
     font-weight: 800 !important;
     font-size: 13.5px !important;
-    min-height: 41px !important;
+    min-height: 43px !important;
     background-color: #FFFFFF !important;
-    color: #1E293B !important;
-    border: 1.5px solid #CBD5E1 !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
-    transition: all 0.14s ease !important;
+    color: #141519 !important;
+    border: 1.5px solid #E3D7BF !important;
+    box-shadow: 0 2px 6px rgba(20, 21, 25, 0.04) !important;
+    transition: all 0.15s ease !important;
 }
 .stButton button p,
 .stButton button span,
 .stDownloadButton button p,
 [data-testid="stPopover"] button p,
 button[data-testid="stBaseButton-secondary"] p {
-    color: #1E293B !important;
+    color: #141519 !important;
 }
 .stButton button:hover,
 .stDownloadButton button:hover,
 [data-testid="stPopover"] button:hover {
-    background-color: #F0F9FF !important;
-    border-color: #0284C7 !important;
-    color: #0369A1 !important;
+    background-color: #FBF6EA !important;
+    border-color: #C59B43 !important;
+    color: #141519 !important;
 }
 .stButton button[kind="primary"],
 button[data-testid="stBaseButton-primary"] {
-    background: linear-gradient(135deg, #0D9488 0%, #0284C7 100%) !important;
-    color: #FFFFFF !important;
+    background: linear-gradient(135deg, #22252D 0%, #101116 100%) !important;
+    color: #F3D58A !important;
     font-weight: 900 !important;
-    border: none !important;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28) !important;
+    border: 1.5px solid #C59B43 !important;
+    box-shadow: 0 4px 14px rgba(20, 21, 25, 0.18) !important;
 }
 .stButton button[kind="primary"] p,
 .stButton button[kind="primary"] span,
 button[data-testid="stBaseButton-primary"] p {
-    color: #FFFFFF !important;
+    color: #F3D58A !important;
 }
 .stButton button[kind="primary"]:hover,
 button[data-testid="stBaseButton-primary"]:hover {
-    filter: brightness(1.06);
-    color: #FFFFFF !important;
+    filter: brightness(1.08);
+    color: #FAE4A8 !important;
 }
 .stButton button:disabled {
-    background-color: #E2E8F0 !important;
-    color: #94A3B8 !important;
-    border-color: #CBD5E1 !important;
+    background-color: #ECE7DC !important;
+    color: #9C9486 !important;
+    border-color: #DDD5C4 !important;
 }
 .stButton button:disabled p {
-    color: #94A3B8 !important;
+    color: #9C9486 !important;
 }
 
+/* ピル（開催場・レース番号・予算チップ） */
 button[data-testid="stBaseButton-pills"] {
     background-color: #FFFFFF !important;
-    color: #1E293B !important;
-    border: 1.5px solid #CBD5E1 !important;
+    color: #141519 !important;
+    border: 1.5px solid #E3D7BF !important;
     font-weight: 800 !important;
+    border-radius: 999px !important;
+    padding: 4px 13px !important;
+    box-shadow: 0 1px 3px rgba(20, 21, 25, 0.04) !important;
 }
 button[data-testid="stBaseButton-pills"] p,
 button[data-testid="stBaseButton-pills"] span {
-    color: #1E293B !important;
+    color: #141519 !important;
 }
 button[data-testid="stBaseButton-pills"]:hover {
-    border-color: #0284C7 !important;
-    color: #0369A1 !important;
+    border-color: #C59B43 !important;
+    background-color: #FBF6EA !important;
 }
 button[data-testid="stBaseButton-pillsActive"] {
-    background: linear-gradient(135deg, #0D9488 0%, #0284C7 100%) !important;
-    color: #FFFFFF !important;
-    border: none !important;
+    background: linear-gradient(135deg, #22252D 0%, #101116 100%) !important;
+    color: #F3D58A !important;
+    border: 1.5px solid #C59B43 !important;
     font-weight: 900 !important;
+    border-radius: 999px !important;
+    padding: 4px 13px !important;
+    box-shadow: 0 3px 10px rgba(20, 21, 25, 0.16) !important;
 }
 button[data-testid="stBaseButton-pillsActive"] p,
 button[data-testid="stBaseButton-pillsActive"] span {
-    color: #FFFFFF !important;
+    color: #F3D58A !important;
 }
 
 .stLinkButton > a {
-    border-radius: 11px !important; font-weight: 800 !important;
-    background: #FFFFFF !important; border: 1.5px solid #0D9488 !important;
-    color: #0F766E !important; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    border-radius: 12px !important; font-weight: 800 !important;
+    background: #FFFFFF !important; border: 1.5px solid #141519 !important;
+    color: #141519 !important; box-shadow: 0 2px 6px rgba(20, 21, 25, 0.06);
 }
 .stLinkButton > a p, .stLinkButton > a span {
-    color: #0F766E !important;
+    color: #141519 !important;
+}
+.stLinkButton > a:hover {
+    background: #FBF6EA !important; border-color: #C59B43 !important;
 }
 
+/* セレクトボックス＆入力欄も純白×濃墨で統一（ダークモード黒潰れ防止） */
 div[data-baseweb="select"] > div,
 div[data-baseweb="input"] > div,
 div[data-baseweb="base-input"] {
-    background-color: #FFFFFF !important; border-color: #CBD5E1 !important;
-    color: #0F172A !important; border-radius: 10px !important;
+    background-color: #FFFFFF !important;
+    border: 1.5px solid #DDD1B8 !important;
+    color: #141519 !important;
+    border-radius: 11px !important;
 }
 div[data-baseweb="select"] span,
+div[data-baseweb="select"] div,
 div[data-baseweb="input"] input {
-    color: #0F172A !important; -webkit-text-fill-color: #0F172A !important;
+    color: #141519 !important;
+    -webkit-text-fill-color: #141519 !important;
+}
+div[data-baseweb="select"] svg {
+    fill: #5C564D !important;
 }
 
 .panel-label {
-    font-size: 12.5px; font-weight: 800; color: #0369A1; margin: 12px 0 6px 2px;
+    font-size: 12.5px; font-weight: 900; color: #8C651B; margin: 14px 0 7px 2px;
     display: flex; align-items: center; justify-content: space-between;
+    letter-spacing: 0.01em;
 }
-.panel-sub { font-size: 11px; color: #64748B; font-weight: 700; }
+.panel-sub { font-size: 11px; color: #857D70; font-weight: 700; }
 .sec-label {
-    font-size: 12.5px; font-weight: 800; color: #0F172A; margin: 15px 0 8px 2px;
+    font-size: 13px; font-weight: 900; color: #141519; margin: 16px 0 8px 2px;
     display: flex; align-items: center; justify-content: space-between;
 }
-.sec-sub { font-size: 11px; color: #64748B; font-weight: 700; }
+.sec-sub { font-size: 11px; color: #857D70; font-weight: 700; }
 
+/* 3タブ切替：アイボリーサンド枠 × 漆黒ゴールド選択 */
 .stTabs [data-baseweb="tab-list"] {
-    gap: 6px; background: #E2E8F0 !important; padding: 5px; border-radius: 12px;
-    border: 1px solid #CBD5E1;
+    gap: 6px; background: #EAE3D5 !important; padding: 5px; border-radius: 13px;
+    border: 1px solid #DDD2BC;
 }
 .stTabs [data-baseweb="tab"] {
     flex: 1; border-radius: 9px; padding: 9px 6px;
     font-size: 13px; font-weight: 800;
     background: transparent !important;
-    color: #334155 !important;
+    color: #5C564D !important;
     justify-content: center;
 }
 .stTabs [data-baseweb="tab"] p,
 .stTabs [data-baseweb="tab"] span,
 .stTabs [data-baseweb="tab"] div {
-    color: #334155 !important;
+    color: #5C564D !important;
     font-weight: 800 !important;
 }
 .stTabs [aria-selected="true"] {
-    background: #FFFFFF !important;
-    color: #0284C7 !important;
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+    background: linear-gradient(135deg, #22252D 0%, #101116 100%) !important;
+    color: #F3D58A !important;
+    border: 1px solid #C59B43 !important;
+    box-shadow: 0 2px 8px rgba(20, 21, 25, 0.16);
 }
 .stTabs [aria-selected="true"] p,
 .stTabs [aria-selected="true"] span,
 .stTabs [aria-selected="true"] div {
-    color: #0284C7 !important;
+    color: #F3D58A !important;
     font-weight: 900 !important;
 }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
+/* レース・ヒーローカード */
 .race-hero {
-    background: #FFFFFF; border: 1.5px solid #CBD5E1;
-    border-radius: 14px; padding: 14px 16px; margin: 12px 0 10px 0;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    background: #FFFFFF;
+    border: 1.5px solid #DEC68B;
+    border-top: 4px solid #141519;
+    border-radius: 15px; padding: 15px 16px; margin: 12px 0 11px 0;
+    box-shadow: 0 5px 16px rgba(20, 21, 25, 0.05);
 }
 .race-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.race-hero-name { font-size: 21px; font-weight: 900; color: #0F172A; }
-.race-hero-date { font-size: 12px; color: #64748B; font-weight: 700; }
-.race-hero-sub { font-size: 12px; color: #475569; margin-top: 2px; font-weight: 600; }
-.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.race-hero-name { font-size: 21px; font-weight: 900; color: #141519; letter-spacing: 0.01em; }
+.race-hero-date { font-size: 12px; color: #857D70; font-weight: 700; }
+.race-hero-sub { font-size: 12.5px; color: #5C564D; margin-top: 3px; font-weight: 600; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .info-chip {
-    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 6px;
-    background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1;
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 7px;
+    background: #F7F4EE; color: #3D3830; border: 1px solid #E3D7BF;
 }
 .info-chip-ok { background: #ECFDF5; color: #047857; border-color: #6EE7B7; }
 .info-chip-warn { background: #FFFBEB; color: #B45309; border-color: #FCD34D; }
-.info-chip-boost { background: #E0F2FE; color: #0369A1; border-color: #7DD3FC; }
+.info-chip-boost { background: #FBF6EA; color: #8C651B; border-color: #DEC68B; }
 
+/* オリジナル展示カード */
 .orig-card {
-    background: #FFFFFF; border: 2px solid #10B981; border-radius: 14px;
+    background: #FFFFFF; border: 1.5px solid #C59B43; border-radius: 15px;
     padding: 13px 14px; margin: 10px 0 12px 0;
-    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.1);
+    box-shadow: 0 4px 14px rgba(197, 155, 67, 0.11);
 }
 .orig-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
-.orig-title { font-size: 14px; font-weight: 900; color: #0F172A; }
+.orig-title { font-size: 14px; font-weight: 900; color: #141519; }
 .orig-done {
     font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
-    background: #D1FAE5; color: #047857;
+    background: #141519; color: #F3D58A; border: 1px solid #C59B43;
 }
 .orig-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .orig-table th {
-    color: #475569; font-weight: 800; text-align: center;
-    padding: 6px 3px; border-bottom: 2px solid #E2E8F0; font-size: 11px; background: #F8FAFC;
+    color: #5C564D; font-weight: 800; text-align: center;
+    padding: 6px 3px; border-bottom: 2px solid #E4D8BF; font-size: 11px; background: #FAF8F3;
 }
 .orig-table th:first-child { text-align: left; padding-left: 6px; }
 .orig-table td {
-    padding: 7px 3px; text-align: center; color: #1E293B;
-    border-bottom: 1px solid #E2E8F0; font-weight: 700;
+    padding: 7px 3px; text-align: center; color: #141519;
+    border-bottom: 1px solid #EFEAE0; font-weight: 700;
 }
 .orig-table td:first-child { text-align: left; padding-left: 4px; }
-.orig-best { color: #B45309 !important; background: #FEF3C7; font-weight: 900 !important; border-radius: 4px; }
+.orig-best { color: #8C651B !important; background: #FBF6EA; font-weight: 900 !important; border-radius: 4px; }
 .orig-eval-pill {
     display: inline-block; font-size: 10.5px; font-weight: 800;
-    padding: 2px 6px; border-radius: 5px; background: #CCFBF1; color: #0F766E; white-space: nowrap;
+    padding: 2px 6px; border-radius: 5px; background: #141519; color: #F3D58A; white-space: nowrap;
 }
-.orig-eval-plain { color: #64748B; font-size: 11px; font-weight: 600; }
+.orig-eval-plain { color: #857D70; font-size: 11px; font-weight: 600; }
 
-.danger-banner { border-radius: 13px; padding: 12px 15px; margin-bottom: 10px; }
-.danger-red { background: #FEF2F2; border: 1.5px solid #EF4444; }
-.danger-yellow { background: #FFFBEB; border: 1.5px solid #F59E0B; }
-.danger-green { background: #ECFDF5; border: 1.5px solid #10B981; }
+/* 見送りセンサー（信号機カラーは視認性最優先でくっきり） */
+.danger-banner { border-radius: 14px; padding: 12px 15px; margin-bottom: 10px; }
+.danger-red { background: #FEF2F2; border: 1.5px solid #DC2626; }
+.danger-yellow { background: #FFFBEB; border: 1.5px solid #D97706; }
+.danger-green { background: #F0FDF4; border: 1.5px solid #16A34A; }
 .danger-title { font-size: 14px; font-weight: 900; margin-bottom: 4px; }
 .danger-red .danger-title { color: #B91C1C; }
-.danger-yellow .danger-title { color: #B45309; }
-.danger-green .danger-title { color: #047857; }
-.danger-desc { font-size: 12.5px; color: #1E293B; line-height: 1.55; font-weight: 600; }
-.danger-reasons { font-size: 11.5px; color: #475569; margin-top: 5px; line-height: 1.6; }
+.danger-yellow .danger-title { color: #92400E; }
+.danger-green .danger-title { color: #166534; }
+.danger-desc { font-size: 12.5px; color: #1F242D; line-height: 1.55; font-weight: 600; }
+.danger-reasons { font-size: 11.5px; color: #5C564D; margin-top: 5px; line-height: 1.6; }
 
+/* 急落レーダー */
 .radar-box {
-    background: #FFF7ED; border: 1.5px solid #F97316;
-    border-radius: 13px; padding: 12px 15px; margin: 10px 0 12px 0;
+    background: #FFF7ED; border: 1.5px solid #EA580C;
+    border-radius: 14px; padding: 12px 15px; margin: 10px 0 12px 0;
 }
 .radar-title { font-size: 13.5px; font-weight: 900; color: #C2410C; margin-bottom: 6px; }
 .radar-item {
     display: flex; align-items: center; justify-content: space-between;
-    font-size: 12.5px; padding: 6px 0; color: #0F172A; border-top: 1px solid #FED7AA;
+    font-size: 12.5px; padding: 6px 0; color: #141519; border-top: 1px solid #FED7AA;
 }
 .radar-item:first-of-type { border-top: none; }
 .drop-badge {
@@ -389,136 +463,207 @@ div[data-baseweb="input"] input {
 .rise-badge {
     display: inline-block; font-size: 10.5px; font-weight: 900;
     padding: 2px 7px; border-radius: 5px; margin-left: 5px;
-    background: #E0F2FE; color: #0369A1; border: 1px solid #7DD3FC;
+    background: #FBF6EA; color: #8C651B; border: 1px solid #DEC68B;
 }
 
+/* 自信度＆結論カード（フラッグシップ仕様） */
 .wt-verdict {
-    background: #FFFFFF; border: 2px solid #0284C7;
-    border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
-    box-shadow: 0 3px 10px rgba(2, 132, 199, 0.1);
+    background: #FFFFFF; border: 1.5px solid #C59B43;
+    border-radius: 15px; padding: 15px 16px; margin-bottom: 11px;
+    box-shadow: 0 6px 18px rgba(197, 155, 67, 0.13);
 }
-.wt-verdict-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.conf-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 900; padding: 4px 11px; border-radius: 8px; }
-.conf-s { background: linear-gradient(135deg, #F59E0B, #DC2626); color: #FFFFFF; }
-.conf-a { background: #0D9488; color: #FFFFFF; }
-.conf-b { background: #0284C7; color: #FFFFFF; }
-.conf-skip { background: #E2E8F0; color: #334155; }
+.wt-verdict-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+.conf-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12.5px; font-weight: 900; padding: 4px 12px; border-radius: 8px;
+    letter-spacing: 0.02em;
+}
+.conf-s { background: linear-gradient(135deg, #22252D 0%, #101116 100%); color: #F3D58A; border: 1.5px solid #C59B43; }
+.conf-a { background: #B28426; color: #FFFFFF; }
+.conf-b { background: #3D3830; color: #FFFFFF; }
+.conf-skip { background: #ECE7DC; color: #5C564D; }
 .conf-red { background: #DC2626; color: #FFFFFF; }
-.conf-reason { font-size: 12px; color: #475569; font-weight: 700; text-align: right; }
+.conf-reason { font-size: 12px; color: #5C564D; font-weight: 700; text-align: right; }
 .wt-grid-row {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 7px 0; border-top: 1px solid #E2E8F0;
+    padding: 8px 0; border-top: 1px solid #EFEAE0;
 }
-.wt-lbl { font-size: 12px; font-weight: 800; color: #64748B; }
-.wt-val { font-size: 14px; font-weight: 800; color: #0F172A; text-align: right; }
+.wt-lbl { font-size: 12px; font-weight: 800; color: #857D70; }
+.wt-val { font-size: 14px; font-weight: 800; color: #141519; text-align: right; }
 
+/* 艇番バッジ＆印 */
 .boat-badge {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 30px; height: 30px; border-radius: 8px; font-weight: 900; font-size: 15px; line-height: 1; flex-shrink: 0;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    width: 31px; height: 31px; border-radius: 8px; font-weight: 900; font-size: 15px; line-height: 1; flex-shrink: 0;
+    box-shadow: 0 1px 3px rgba(20, 21, 25, 0.16);
 }
 .boat-badge-sm {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 23px; height: 23px; border-radius: 6px; font-weight: 900; font-size: 12.5px; line-height: 1; flex-shrink: 0;
+    width: 24px; height: 24px; border-radius: 6px; font-weight: 900; font-size: 12.5px; line-height: 1; flex-shrink: 0;
+    box-shadow: 0 1px 2px rgba(20, 21, 25, 0.12);
 }
 .mark-pill {
     display: inline-flex; align-items: center; justify-content: center;
     width: 28px; height: 28px; border-radius: 999px; font-size: 16px; font-weight: 900; flex-shrink: 0;
 }
 
+/* 選手カード＆ランキング行カード（130点の見やすさ） */
 .wt-racer {
-    background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 12px;
-    padding: 10px 12px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    background: #FFFFFF; border: 1.5px solid #EAE2D2; border-radius: 14px;
+    padding: 11px 13px; margin-bottom: 8px;
+    box-shadow: 0 2px 8px rgba(20, 21, 25, 0.04);
 }
-.wt-racer-honmei { border-color: #FB7185; background: linear-gradient(135deg, #FFF1F2 0%, #FFFFFF 60%); }
+.wt-racer-honmei {
+    border-color: #C59B43;
+    background: linear-gradient(135deg, #FBF6EA 0%, #FFFFFF 65%);
+    box-shadow: 0 4px 12px rgba(197, 155, 67, 0.12);
+}
 .wt-racer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wt-racer-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.racer-name { font-size: 15px; font-weight: 800; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.class-tag { font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; margin-left: 5px; vertical-align: middle; }
-.class-a1 { background: #FEF3C7; color: #B45309; border-color: #FCD34D; }
-.wt-kg { font-size: 10.5px; color: #64748B; font-weight: 700; margin-left: 5px; }
-.boost-dot { font-size: 10.5px; font-weight: 800; color: #0284C7; margin-left: 4px; }
-.prob-val { font-size: 18px; font-weight: 900; color: #0F172A; line-height: 1.05; }
-.score-sub { font-size: 11px; color: #64748B; font-weight: 700; }
-
-.bar-track { width: 100%; height: 5px; border-radius: 999px; background: #E2E8F0; margin: 7px 0 6px 0; overflow: hidden; }
-.bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0D9488 0%, #0284C7 100%); }
-.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; font-size: 11.5px; color: #64748B; font-weight: 600; }
-.metrics-grid b { color: #0F172A; font-weight: 800; }
-
-.alloc-summary {
-    background: #FFFFFF; border: 1.5px solid #10B981; border-radius: 12px;
-    padding: 12px 14px; margin: 8px 0 10px 0;
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;
-    box-shadow: 0 1px 4px rgba(16, 185, 129, 0.08);
+.racer-name { font-size: 15px; font-weight: 900; color: #141519; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.class-tag {
+    font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+    background: #F7F4EE; color: #5C564D; border: 1px solid #E3D7BF; margin-left: 5px; vertical-align: middle;
 }
-.alloc-k { font-size: 11px; color: #64748B; font-weight: 800; }
-.alloc-v { font-size: 16px; color: #0F172A; font-weight: 900; margin-top: 2px; }
-.alloc-v-pos { color: #059669; }
+.class-a1 { background: #141519; color: #F3D58A; border-color: #C59B43; }
+.wt-kg { font-size: 10.5px; color: #857D70; font-weight: 700; margin-left: 5px; }
+.boost-dot { font-size: 10.5px; font-weight: 800; color: #B28426; margin-left: 4px; }
+.prob-val { font-size: 18.5px; font-weight: 900; color: #141519; line-height: 1.05; }
+.score-sub { font-size: 11px; color: #857D70; font-weight: 700; }
 
-.bet-card { background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
-.bet-card-ev { background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 75%); border: 2px solid #F59E0B; }
+/* シャンパンゴールド → 漆黒グラデーションバー */
+.bar-track { width: 100%; height: 6px; border-radius: 999px; background: #EFEAE0; margin: 8px 0 7px 0; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #DFBE6F 0%, #B88A2E 68%, #141519 100%); }
+.metrics-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    font-size: 11.5px; color: #6E675C; font-weight: 600;
+    background: #FAF8F3; border-radius: 8px; padding: 6px 8px;
+    border: 1px solid #F0EAE0;
+}
+.metrics-grid b { color: #141519; font-weight: 900; }
+
+/* KPI サマリーバー（ランキング・資金配分） */
+.alloc-summary {
+    background: #FAF8F3; border: 1.5px solid #DEC68B; border-radius: 14px;
+    padding: 13px 12px; margin: 8px 0 11px 0;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;
+    box-shadow: 0 3px 10px rgba(197, 155, 67, 0.09);
+}
+.alloc-k { font-size: 11px; color: #7C756A; font-weight: 800; letter-spacing: 0.02em; }
+.alloc-v { font-size: 18px; color: #141519; font-weight: 900; margin-top: 3px; }
+.alloc-v-pos { color: #966D1B; }
+
+/* 買い目カード */
+.bet-card {
+    background: #FFFFFF; border: 1.5px solid #EAE2D2; border-radius: 14px;
+    padding: 12px 14px; margin-bottom: 8px; box-shadow: 0 2px 7px rgba(20, 21, 25, 0.04);
+}
+.bet-card-ev {
+    background: linear-gradient(135deg, #FBF6EA 0%, #FFFFFF 75%);
+    border: 1.5px solid #C59B43;
+    box-shadow: 0 4px 12px rgba(197, 155, 67, 0.12);
+}
 .bet-card-trap { background: linear-gradient(135deg, #FEF2F2 0%, #FFFFFF 75%); border: 1.5px solid #F87171; }
 .bet-row-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.bet-row-alloc { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed #CBD5E1; font-size: 12.5px; }
-.stake-pill { background: #0D9488; color: #FFFFFF; font-weight: 900; padding: 3px 10px; border-radius: 6px; font-size: 13px; }
-.payout-ok { color: #047857; font-weight: 800; }
-.payout-ng { color: #DC2626; font-weight: 800; }
-.bet-odds { font-size: 16.5px; font-weight: 900; color: #0F172A; }
-.bet-prob { font-size: 11.5px; color: #475569; margin-top: 2px; font-weight: 600; }
-.ev-badge { display: inline-block; font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 6px; margin-left: 5px; }
-.ev-high { background: #F59E0B; color: #FFFFFF; }
-.ev-mid { background: #E2E8F0; color: #334155; }
-.ev-trap { background: #FEE2E2; color: #B91C1C; border: 1px solid #FCA5A5; }
-.dist-tag { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; margin-top: 4px; background: #D1FAE5; color: #047857; }
-
-.scan-card { background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 13px; padding: 12px 14px; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
-.scan-card-hot { background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 75%); border: 2px solid #F59E0B; }
-.scan-card-red { opacity: 0.78; background: #FEF2F2; border-color: #FCA5A5; }
-.scan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.scan-meta { font-size: 12px; color: #334155; line-height: 1.6; font-weight: 600; }
-
-.pack-banner {
-    background: linear-gradient(135deg, #F0F9FF 0%, #ECFDF5 100%);
-    border: 2px solid #0284C7; border-radius: 14px;
-    padding: 13px 15px; margin: 10px 0 8px 0;
+.bet-row-alloc {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 9px; padding-top: 8px; border-top: 1px dashed #E3D7BF; font-size: 12.5px;
 }
-.pack-banner-title { font-size: 14.5px; font-weight: 900; color: #0369A1; margin-bottom: 4px; }
-.pack-banner-sub { font-size: 12px; color: #334155; font-weight: 600; line-height: 1.55; }
+.stake-pill {
+    background: linear-gradient(135deg, #22252D 0%, #101116 100%);
+    color: #F3D58A; border: 1px solid #C59B43;
+    font-weight: 900; padding: 3px 11px; border-radius: 7px; font-size: 13px;
+}
+.payout-ok { color: #047857; font-weight: 900; }
+.payout-ng { color: #DC2626; font-weight: 900; }
+.bet-odds { font-size: 17px; font-weight: 900; color: #141519; }
+.bet-prob { font-size: 11.5px; color: #5C564D; margin-top: 2px; font-weight: 600; }
+.ev-badge { display: inline-block; font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 6px; margin-left: 5px; }
+.ev-high { background: #141519; color: #F3D58A; border: 1px solid #C59B43; }
+.ev-mid { background: #EDE7DA; color: #5C564D; }
+.ev-trap { background: #FEE2E2; color: #B91C1C; border: 1px solid #FCA5A5; }
+.dist-tag {
+    display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 7px;
+    border-radius: 5px; margin-top: 4px; background: #FBF6EA; color: #8C651B; border: 1px solid #DEC68B;
+}
 
-.kanpe-box { background: #ECFDF5; border: 1.5px solid #6EE7B7; border-radius: 10px; padding: 10px 13px; margin: 8px 0 10px 0; font-size: 13.5px; color: #064E3B; line-height: 1.7; }
+/* お宝スキャナーカード */
+.scan-card {
+    background: #FFFFFF; border: 1.5px solid #EAE2D2; border-radius: 14px;
+    padding: 13px 15px; margin-bottom: 7px; box-shadow: 0 2px 7px rgba(20, 21, 25, 0.04);
+}
+.scan-card-hot {
+    background: linear-gradient(135deg, #FBF6EA 0%, #FFFFFF 75%);
+    border: 1.5px solid #C59B43;
+    box-shadow: 0 4px 12px rgba(197, 155, 67, 0.12);
+}
+.scan-card-red { opacity: 0.78; background: #FEF2F2; border-color: #FCA5A5; }
+.scan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.scan-meta { font-size: 12.5px; color: #3D3830; line-height: 1.65; font-weight: 600; }
+
+/* noteお宝パック・VIPバナー */
+.pack-banner {
+    background: linear-gradient(135deg, #1F2128 0%, #101116 100%);
+    border: 1.5px solid #C59B43; border-radius: 15px;
+    padding: 14px 16px; margin: 11px 0 9px 0;
+    box-shadow: 0 5px 16px rgba(20, 21, 25, 0.16);
+}
+.pack-banner-title { font-size: 14.5px; font-weight: 900; color: #F3D58A; margin-bottom: 4px; }
+.pack-banner-sub { font-size: 12px; color: #E4D8BF; font-weight: 600; line-height: 1.55; }
+
+/* 投票カンペ＆答え合わせ */
+.kanpe-box {
+    background: #FBF6EA; border: 1.5px solid #DEC68B; border-radius: 12px;
+    padding: 11px 14px; margin: 8px 0 11px 0; font-size: 13.5px; color: #141519; line-height: 1.7;
+}
 .bt-summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0 14px 0; }
-.bt-sum-card { background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 14px; padding: 13px 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
-.bt-sum-card-ev { border: 2px solid #F59E0B; background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 60%); }
-.bt-sum-title { font-size: 12px; font-weight: 800; color: #475569; margin-bottom: 5px; }
-.bt-sum-roi { font-size: 25px; font-weight: 900; line-height: 1.1; }
+.bt-sum-card {
+    background: #FFFFFF; border: 1.5px solid #EAE2D2; border-radius: 15px;
+    padding: 14px 14px; box-shadow: 0 3px 10px rgba(20, 21, 25, 0.04);
+}
+.bt-sum-card-ev {
+    border: 1.5px solid #C59B43;
+    background: linear-gradient(135deg, #FBF6EA 0%, #FFFFFF 65%);
+}
+.bt-sum-title { font-size: 12px; font-weight: 800; color: #5C564D; margin-bottom: 5px; }
+.bt-sum-roi { font-size: 26px; font-weight: 900; line-height: 1.1; }
 .bt-pos { color: #059669; }
 .bt-neg { color: #DC2626; }
-.bt-flat { color: #0F172A; }
-.bt-sum-meta { font-size: 12px; color: #334155; margin-top: 7px; line-height: 1.6; font-weight: 600; }
+.bt-flat { color: #141519; }
+.bt-sum-meta { font-size: 12px; color: #3D3830; margin-top: 7px; line-height: 1.65; font-weight: 600; }
 
-.bt-race-card { background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; }
-.bt-race-card-hit { border: 2px solid #10B981; background: linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 65%); }
+.bt-race-card { background: #FFFFFF; border: 1.5px solid #EAE2D2; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+.bt-race-card-hit { border: 1.5px solid #C59B43; background: linear-gradient(135deg, #FBF6EA 0%, #FFFFFF 65%); }
 .bt-race-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
-.bt-race-no { font-size: 15.5px; font-weight: 900; color: #0F172A; min-width: 34px; }
-.bt-payout { font-size: 14.5px; font-weight: 900; color: #B45309; }
-.bt-strat-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 12px; padding-top: 6px; border-top: 1px solid #E2E8F0; margin-top: 6px; }
-.bt-pill { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
-.bt-pill-hit { background: #D1FAE5; color: #047857; }
-.bt-pill-miss { background: #F1F5F9; color: #64748B; }
-.bt-pill-skip { background: #E0F2FE; color: #0369A1; }
-.bt-combos { font-size: 12px; color: #334155; margin-top: 3px; word-break: break-word; font-weight: 600; }
-.bt-hit-comb { color: #047857; font-weight: 900; text-decoration: underline; }
+.bt-race-no { font-size: 15.5px; font-weight: 900; color: #141519; min-width: 34px; }
+.bt-payout { font-size: 14.5px; font-weight: 900; color: #966D1B; }
+.bt-strat-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 12px; padding-top: 7px; border-top: 1px solid #EFEAE0; margin-top: 7px; }
+.bt-pill { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.bt-pill-hit { background: #141519; color: #F3D58A; border: 1px solid #C59B43; }
+.bt-pill-miss { background: #F7F4EE; color: #7C756A; }
+.bt-pill-skip { background: #EDE7DA; color: #5C564D; }
+.bt-combos { font-size: 12px; color: #3D3830; margin-top: 3px; word-break: break-word; font-weight: 600; }
+.bt-hit-comb { color: #8C651B; font-weight: 900; text-decoration: underline; }
 
-.learn-box { background: #ECFDF5; border: 1.5px solid #10B981; border-radius: 14px; padding: 13px 15px; margin: 12px 0 10px 0; }
-.learn-title { font-size: 14px; font-weight: 900; color: #047857; margin-bottom: 5px; }
-.learn-text { font-size: 12.5px; color: #1E293B; line-height: 1.65; font-weight: 600; }
-.note-box { background: #FFFFFF; border: 1px solid #CBD5E1; border-left: 4px solid #0284C7; border-radius: 0 10px 10px 0; padding: 10px 13px; margin-bottom: 12px; font-size: 12.5px; color: #1E293B; line-height: 1.65; font-weight: 600; }
-.guide-card { background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 14px; padding: 15px 17px; margin-top: 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
-.guide-title { font-size: 14px; font-weight: 900; color: #0F172A; margin-bottom: 8px; }
-.guide-step { font-size: 13px; color: #334155; line-height: 1.75; font-weight: 600; }
-.guide-step b { color: #0284C7; }
-.empty-box { background: #FFFFFF; border: 1.5px dashed #94A3B8; border-radius: 12px; padding: 16px; text-align: center; font-size: 12.5px; color: #475569; line-height: 1.65; font-weight: 600; }
+.learn-box { background: #FBF6EA; border: 1.5px solid #C59B43; border-radius: 14px; padding: 13px 15px; margin: 12px 0 10px 0; }
+.learn-title { font-size: 14px; font-weight: 900; color: #141519; margin-bottom: 5px; }
+.learn-text { font-size: 12.5px; color: #3D3830; line-height: 1.65; font-weight: 600; }
+.note-box {
+    background: #FFFFFF; border: 1px solid #EAE2D2; border-left: 4px solid #C59B43;
+    border-radius: 0 12px 12px 0; padding: 11px 14px; margin-bottom: 12px;
+    font-size: 12.5px; color: #141519; line-height: 1.65; font-weight: 600;
+}
+.guide-card {
+    background: #FFFFFF; border: 1.5px solid #EAE2D2; border-radius: 15px;
+    padding: 16px 18px; margin-top: 14px; box-shadow: 0 3px 10px rgba(20, 21, 25, 0.04);
+}
+.guide-title { font-size: 14.5px; font-weight: 900; color: #141519; margin-bottom: 8px; }
+.guide-step { font-size: 13px; color: #3D3830; line-height: 1.8; font-weight: 600; }
+.guide-step b { color: #966D1B; }
+.empty-box {
+    background: #FFFFFF; border: 1.5px dashed #D8C9A8; border-radius: 13px;
+    padding: 17px; text-align: center; font-size: 12.5px; color: #5C564D; line-height: 1.65; font-weight: 600;
+}
 </style>
 """,
     unsafe_allow_html=True,
@@ -654,7 +799,15 @@ def render_place_selector(date_obj: datetime.date, state_key: str, prefix: str, 
             title, live_places, st.session_state[state_key],
             key=f"chips_{prefix}_{date_str}",
         )
-        st.session_state[state_key] = picked
+        if picked != st.session_state[state_key]:
+            st.session_state["selected_place"] = picked
+            st.session_state["scan_selected_place"] = picked
+            st.session_state["bt_selected_place"] = picked
+            for p_other in ("pred", "scan", "bt"):
+                if p_other != prefix:
+                    st.session_state.pop(f"chips_{p_other}_{date_str}", None)
+        else:
+            st.session_state[state_key] = picked
         return picked
 
     st.markdown(
@@ -1080,11 +1233,15 @@ if APP_PASSWORD:
 
 ai_weights = st.session_state["ai_weights"]
 trained_n = ai_weights.get("trained_races", 0)
-brain_tag = f"PRO · 学習済 {trained_n}R" if trained_n > 0 else "PRO · note＆X連携"
+brain_tag = f"★ PRO · 学習済 {trained_n}R" if trained_n > 0 else "★ PRO · AI ANALYTICS"
 
 st.markdown(
     f'<div class="brand-bar">'
-    f'<div class="brand-title">BOAT <span class="brand-accent">AI</span></div>'
+    f'<div class="brand-left">'
+    f'<div class="brand-emblem">BA</div>'
+    f'<div><div class="brand-title">BOAT <span class="brand-accent">AI</span></div>'
+    f'<div class="brand-sub">AI-DRIVEN BOAT RACING ANALYTICS</div></div>'
+    f'</div>'
     f'<div class="brand-tag">{brain_tag}</div>'
     f'</div>',
     unsafe_allow_html=True,
@@ -1123,7 +1280,8 @@ def render_venue_ranking_panel(ai_weights: dict):
     w_sig = f"{ai_weights.get('trained_races', 0)}_{ai_weights.get('last_updated', '')}"
     ranking = load_venue_ranking_data(w_sig)
 
-    with st.expander("🏆 全場ランキング（的中数・的中率をひと目比較）", expanded=True):
+    has_rank_data = bool(ranking and ranking.get("dates"))
+    with st.expander("🏆 全場ランキング（的中数・的中率をひと目比較）", expanded=has_rank_data):
         if not ranking or not ranking.get("dates"):
             st.caption("毎晩22:45の自動学習が終わると、ここに全場の的中数＆的中率ランキングが自動表示されます。")
             return
@@ -1190,8 +1348,9 @@ def render_venue_ranking_panel(ai_weights: dict):
                 f"お宝 {r['ev_hits']}/{r['ev_bet_races']}R（回収{r['ev_roi']:.0f}%）"
                 if r["ev_bet_races"] > 0 else "お宝 見送りのみ"
             )
+            row_cls = "wt-racer wt-racer-honmei" if idx <= 3 else "wt-racer"
             st.markdown(
-                f'<div class="wt-racer" style="padding:9px 11px;margin-bottom:6px;">'
+                f'<div class="{row_cls}" style="padding:10px 12px;margin-bottom:7px;">'
                 f'<div class="wt-racer-top">'
                 f'<div style="display:flex;align-items:center;gap:7px;">'
                 f'<span style="font-size:15px;font-weight:900;min-width:28px;">{rank_ico}</span>'
@@ -1199,11 +1358,11 @@ def render_venue_ranking_panel(ai_weights: dict):
                 f'<span class="class-tag">{r["races"]}R</span>'
                 f'</div>'
                 f'<div style="text-align:right;flex-shrink:0;">'
-                f'<span style="font-size:16px;font-weight:900;color:#0F172A;">{r["top_hits"]}的中</span>'
-                f'<span style="font-size:12px;font-weight:800;color:#0369A1;margin-left:6px;">{r["top_hit_rate"]:.1f}%</span>'
+                f'<span style="font-size:16px;font-weight:900;color:#141519;">{r["top_hits"]}的中</span>'
+                f'<span style="font-size:12.5px;font-weight:900;color:#966D1B;margin-left:6px;">{r["top_hit_rate"]:.1f}%</span>'
                 f'</div></div>'
-                f'<div class="bar-track" style="margin:5px 0 4px 0;"><div class="bar-fill" style="width:{bar_w}%;"></div></div>'
-                f'<div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;font-weight:700;">'
+                f'<div class="bar-track" style="margin:6px 0 5px 0;"><div class="bar-fill" style="width:{bar_w}%;"></div></div>'
+                f'<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#5C564D;font-weight:700;">'
                 f'<span>6点回収率 <b style="color:{roi_color};">{r["top_roi"]:.1f}%</b></span>'
                 f'<span>{ev_txt}</span>'
                 f'</div></div>',
@@ -1214,37 +1373,33 @@ def render_venue_ranking_panel(ai_weights: dict):
             st.caption(f"※ 最終集計：{ranking['updated_at']}（1点100円換算・自動学習データより）")
 
 
+MODE_TO_LABEL = {
+    "predict": "🎯 レース予想",
+    "scanner": "🔍 お宝探し",
+    "backtest": "📊 答え合わせ",
+    "brain": "🧠 AI脳みそ",
+}
+LABEL_TO_MODE = {v: k for k, v in MODE_TO_LABEL.items()}
+
+
 def set_mode(m: str):
     st.session_state["active_mode"] = m
+    st.session_state["nav_mode_pills"] = MODE_TO_LABEL.get(m, "🎯 レース予想")
 
 
-n_r1c1, n_r1c2 = st.columns(2)
-with n_r1c1:
-    st.button(
-        "🎯 レース予想", on_click=set_mode, args=("predict",),
-        type="primary" if st.session_state["active_mode"] == "predict" else "secondary",
-        use_container_width=True,
-    )
-with n_r1c2:
-    st.button(
-        "🔍 お宝探し", on_click=set_mode, args=("scanner",),
-        type="primary" if st.session_state["active_mode"] == "scanner" else "secondary",
-        use_container_width=True,
-    )
+cur_mode_label = MODE_TO_LABEL.get(st.session_state["active_mode"], "🎯 レース予想")
+if st.session_state.get("nav_mode_pills") != cur_mode_label:
+    st.session_state["nav_mode_pills"] = cur_mode_label
 
-n_r2c1, n_r2c2 = st.columns(2)
-with n_r2c1:
-    st.button(
-        "📊 答え合わせ", on_click=set_mode, args=("backtest",),
-        type="primary" if st.session_state["active_mode"] == "backtest" else "secondary",
-        use_container_width=True,
-    )
-with n_r2c2:
-    st.button(
-        "🧠 AI脳みそ", on_click=set_mode, args=("brain",),
-        type="primary" if st.session_state["active_mode"] == "brain" else "secondary",
-        use_container_width=True,
-    )
+picked_nav = pick_chips(
+    "メニュー",
+    list(MODE_TO_LABEL.values()),
+    cur_mode_label,
+    key="nav_mode_pills",
+)
+if LABEL_TO_MODE.get(picked_nav) != st.session_state["active_mode"]:
+    st.session_state["active_mode"] = LABEL_TO_MODE[picked_nav]
+    st.rerun()
 
 today_jst = datetime.datetime.now(JST).date()
 active_mode = st.session_state["active_mode"]
@@ -1439,7 +1594,7 @@ if active_mode == "predict":
             f'<div class="race-hero">'
             f'<div class="race-hero-top">'
             f'<div class="race-hero-name">{res["place"]} {res["race"]}R</div>'
-            f'<div class="race-hero-date">{d_fmt}</div>'
+            f'<div class="race-hero-date">{d_fmt} · {res.get("updated_hm", "")}更新</div>'
             f'</div>'
             f'<div class="race-hero-sub">{data.get("title", "")}</div>'
             f'<div class="chip-row">{"".join(chips)}</div>'
@@ -1491,8 +1646,8 @@ if active_mode == "predict":
             )
 
         with st.expander(
-            "📸 オリジナル展示スクショ（1枚選ぶだけで自動反映）",
-            expanded=(not bool(orig_data)),
+            "📸 オリジナル展示スクショ（1枚選ぶだけで自動反映）" + (" ✓反映済" if orig_data else ""),
+            expanded=False,
         ):
             st.caption("「オリジナル展示」の表を1枚選ぶだけで、ボタンを押さずに自動で読み取って計算します。")
             up_ver = st.session_state.get(f"orig_up_ver_{race_key}", 0)
@@ -1850,7 +2005,7 @@ if active_mode == "predict":
                     f_lines = format_formation_lines([r["comb"] for r in alloc["rows"]])
                     st.markdown(
                         f'<div class="kanpe-box">'
-                        f'<span style="font-size:11px;color:#047857;font-weight:800;">📝 テレボート投票カンペ（{len(alloc["rows"])}点）</span><br>'
+                        f'<span style="font-size:11px;color:#8C651B;font-weight:900;">📝 テレボート投票カンペ（{len(alloc["rows"])}点）</span><br>'
                         f'<b>{" ／ ".join(f_lines)}</b>'
                         f'</div>',
                         unsafe_allow_html=True,
@@ -1957,6 +2112,35 @@ if active_mode == "predict":
                         res["use_ai"] = True
                         _save_predict_cache(race_key, res)
                     st.rerun()
+
+        # ◀ 前のR / 次のR ▶ ワンタップ移動バー（下にスクロールしたまま即移動）
+        def _step_race(delta: int):
+            nxt = max(1, min(12, int(st.session_state["race_no"]) + delta))
+            st.session_state["race_no"] = nxt
+            st.session_state.pop("chips_race_no", None)
+
+        st.markdown('<div style="height:8px;"></div>', unsafe_allow_html=True)
+        q1, q2, q3 = st.columns([1, 1, 1.2])
+        with q1:
+            st.button(
+                f"◀ {max(1, res['race'] - 1)}Rへ",
+                on_click=_step_race, args=(-1,),
+                disabled=(res["race"] <= 1),
+                use_container_width=True, key="btn_quick_prev_r",
+            )
+        with q2:
+            st.button(
+                f"{min(12, res['race'] + 1)}Rへ ▶",
+                on_click=_step_race, args=(1,),
+                disabled=(res["race"] >= 12),
+                use_container_width=True, key="btn_quick_next_r",
+            )
+        with q3:
+            st.button(
+                "🔍 お宝一覧へ",
+                on_click=set_mode, args=("scanner",),
+                use_container_width=True, key="btn_quick_to_scan",
+            )
 
 
 # ============================================================
@@ -2257,8 +2441,25 @@ elif active_mode == "scanner":
                 st.session_state["last_result"] = jumped
                 _save_predict_cache(r_key, jumped)
                 st.session_state["active_mode"] = "predict"
+                st.session_state["nav_mode_pills"] = MODE_TO_LABEL["predict"]
 
-            for idx, it in enumerate(items, start=1):
+            hot_only_lbl = f"🔥 狙い目のみ（{hot_cnt}R）"
+            all_lbl = f"全{len(items)}Rを表示"
+            default_scan_view = hot_only_lbl if hot_cnt > 0 else all_lbl
+            scan_view = pick_chips(
+                "表示絞り込み",
+                [hot_only_lbl, all_lbl],
+                default_scan_view,
+                key=f"chips_scan_filter_{sr['date_str']}_{sr['place']}",
+            )
+            display_scan_items = (
+                [it for it in items if it["ev_list"] and it["danger"]["level"] != "RED"]
+                if scan_view == hot_only_lbl else items
+            )
+            if not display_scan_items:
+                st.caption("狙い目候補（青/黄信号＆お宝EVあり）がありません。上の「全Rを表示」で全レースを確認できます。")
+
+            for idx, it in enumerate(display_scan_items, start=1):
                 conf = it["conf"]
                 danger = it["danger"]
                 ev_list = it["ev_list"]
@@ -2523,7 +2724,7 @@ elif active_mode == "backtest":
                     st.rerun()
 
             st.markdown(
-                '<div class="sec-label"><span>📋 レース別の答え合わせ</span><span class="sec-sub">緑の下線が的中</span></div>',
+                '<div class="sec-label"><span>📋 レース別の答え合わせ</span><span class="sec-sub">ゴールドの下線が的中</span></div>',
                 unsafe_allow_html=True,
             )
 
@@ -2556,10 +2757,10 @@ elif active_mode == "backtest":
                     f'<span class="bt-race-no">{r["race"]}R</span>{res_badges}</div>'
                     f'<span class="bt-payout">{pay_txt}</span></div>'
                     f'<div class="bt-strat-row">'
-                    f'<div style="min-width:0;"><b style="color:#B45309;">お宝厳選</b>'
+                    f'<div style="min-width:0;"><b style="color:#966D1B;">お宝厳選</b>'
                     f'<div class="bt-combos">{format_bet_list(r["ev_bets"], winning_set)}</div></div>{ev_pill}</div>'
                     f'<div class="bt-strat-row">'
-                    f'<div style="min-width:0;"><b style="color:#0F766E;">的中重視6点</b>'
+                    f'<div style="min-width:0;"><b style="color:#141519;">的中重視6点</b>'
                     f'<div class="bt-combos">{format_bet_list(r["top_bets"], winning_set)}</div></div>{top_pill}</div>'
                     f'</div>',
                     unsafe_allow_html=True,

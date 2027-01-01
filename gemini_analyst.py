@@ -1,5 +1,6 @@
 import os
 import requests
+import boat_ai
 
 CANDIDATE_MODELS = [
     "gemini-flash-latest",
@@ -31,7 +32,12 @@ def build_prompt(
     weights: dict = None,
 ) -> str:
     lines = []
-    lines.append(f"対象レース: {data['date']} {data['place']} 第{data['race']}R（{data.get('title', '')}）")
+    place = data.get("place", "")
+    profile = boat_ai.PLACE_PROFILES.get(place, {})
+
+    lines.append(f"対象レース: {data['date']} {place} 第{data['race']}R（{data.get('title', '')}）")
+    if profile:
+        lines.append(f"会場プロファイル: 水質={profile.get('water')} / 特徴={profile.get('note')}")
     if data.get("weather"):
         w_items = [f"{k}:{v}" for k, v in data["weather"].items() if k != "風向コード"]
         lines.append("水面気象: " + " / ".join(w_items))
@@ -40,22 +46,25 @@ def build_prompt(
     if weights and weights.get("trained_races", 0) > 0:
         lines.append(
             f"AI学習ステータス: 過去{weights['trained_races']}Rから自律調整済 "
-            f"(イン:{weights['in_strength_mult']:.2f} / 機力:{weights['motor_mult']:.2f} / 気象:{weights['weather_mult']:.2f})"
+            f"(イン:{weights['in_strength_mult']:.2f} / 機力:{weights['motor_mult']:.2f} / "
+            f"気象:{weights['weather_mult']:.2f} / 体重:{weights.get('weight_mult', 1.0):.2f})"
         )
 
-    lines.append("\n【6艇データ（出走表＋直前情報＋AI数値スコア）】")
+    lines.append("\n【6艇データ（出走表＋直前情報＋体重＋AI数値スコア）】")
     score_map = {r["boat"]: r for r in ranked}
     for b in data["boats"]:
         r = score_map.get(b["boat"], {})
+        wt_s = f"{b['weight']:.1f}kg" if b.get("weight") is not None else "-"
         lines.append(
-            f"{b['boat']}号艇 {b['name']}({b['class']}) | 進入:{r.get('course')}C | "
-            f"全国:{b['nat_win']} 当地:{b['loc_win']} | F/L:{b['F']}/{b['L']} 平均ST:{b['st_avg']} | "
+            f"{b['boat']}号艇 {b['name']}({b['class']}) | 進入:{r.get('course')}C | 体重:{wt_s} | "
+            f"全国:{b['nat_win']}(2連{b.get('nat_2ren')}%) 当地:{b['loc_win']}(2連{b.get('loc_2ren')}%) | "
+            f"F/L:{b['F']}/{b['L']} 平均ST:{b['st_avg']} | "
             f"モータ2連:{b['motor_2ren']}% | 展示:{b['exhibit_time']} チルト:{b['tilt']} 展示ST:{b['st_exhibit']} 部品:{b['parts']} | "
             f"AI勝率:{r.get('win_prob', 0)*100:.1f}%"
         )
 
     if notes:
-        lines.append("\n【自動検知した気象・直前ポイント】")
+        lines.append("\n【AIが自動検知した水面・壁・まくりポイント】")
         for n in notes:
             lines.append(f"- {n}")
 
@@ -98,9 +107,9 @@ def build_prompt(
     race_summary = "\n".join(lines)
 
     return f"""あなたは競艇（ボートレース）の回収率重視のプロ予想家兼データアナリストです。
-以下の実データ・リアルタイム気象補正・市場オッズの歪みデータをもとに、シビアかつ具体的な展開予想と最終買い目を出してください。
+以下の実データ・24場の水質プロファイル・体重差・壁の厚さ分析・市場オッズの歪みをもとに、シビアかつ具体的な展開予想と最終買い目を出してください。
 ※当たらない大穴を無理に煽らず、妙味がなければハッキリ「見送り（ケン）」と判定してください。
-※「売れすぎ注意」に挙がっている買い目は、本当に買う価値があるか厳しくチェックしてください。
+※「2コースの壁の厚さ（F持ち・ST）」と「体重×水質（淡水/海水）」と「売れすぎ注意の罠」を必ず展開推理に織り込んでください。
 ※【狙い目・お宝】枠には原則『期待値1.0以上』の組み合わせのみを選び、強風・荒れ水面時は3着の外枠（5・6号艇）ヒモ荒れも必ず検討してください。
 
 {race_summary}
@@ -108,7 +117,7 @@ def build_prompt(
 以下のフォーマットで簡潔かつ鋭く回答してください：
 
 1. 【勝負度判定】：S（勝負） / A（狙い目） / B（小額） / 見送り（ケン） と理由を1〜2行で
-2. 【1マーク展開シナリオ】：イン逃げ濃厚か、差し・まくり・カド一撃があるか（風向・風速・波高・気温×モーター・F持ち・展示タイムを踏まえて3〜4行で）
+2. 【1マーク展開シナリオ】：イン逃げ濃厚か、2コース差し・センターまくり・カド一撃があるか（水質・風波・体重差・2コースの壁の厚さ・展示タイムを踏まえて3〜4行で）
 3. 【最終推奨買い目（計1,000円〜2,000円想定の配分案つき）】：
    - 本線（厚め）
    - 狙い目・お宝（市場の歪み・期待値重視）

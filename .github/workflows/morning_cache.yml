@@ -1,0 +1,42 @@
+name: BOAT AI 毎朝・出走表先取りロボット
+
+on:
+  schedule:
+    # 毎日 06:30 JST (UTC 21:30) に自動で起動
+    - cron: "30 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  morning-cache:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: リポジトリを読み込む
+        uses: actions/checkout@v4
+
+      - name: Pythonを準備する
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 必要な部品を入れる
+        run: pip install requests beautifulsoup4
+
+      - name: 今日の出走表を先取りする
+        run: python morning_cacher.py
+
+      - name: 先取りデータをGitHubに保存
+        run: |
+          git config user.name "BOAT-AI-Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add daily_cache.json 2>/dev/null || true
+          if ! git diff --staged --quiet; then
+            git commit -m "🌅 朝キャッシュ: 本日の出走表を先取り保存"
+            git pull --rebase
+            git push
+          else
+            echo "変更なし"
+          fi

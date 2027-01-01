@@ -2,40 +2,38 @@ name: BOAT AI 毎日自動学習ロボット
 
 on:
   schedule:
-    # 毎日 22:45 JST (UTC 13:30) に自動で起動
+    # 毎日 22:45 JST（UTC 13:45）に起動して全場・全レースを答え合わせ＆学習
     - cron: "45 13 * * *"
-  # GitHub画面から「今すぐテスト実行」できるボタン
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  auto-train:
+  train:
     runs-on: ubuntu-latest
-
     steps:
-      - name: リポジトリを読み込む
+      - name: リポジトリ取得
         uses: actions/checkout@v4
 
-      - name: Pythonを準備する
+      - name: Python 3.11 セットアップ
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: 必要な部品を入れる
+      - name: ライブラリ導入
         run: pip install requests beautifulsoup4
 
-      - name: 自動学習ロボットを動かす
+      - name: 全場・全レース自動答え合わせ＆学習
         run: python auto_trainer.py
 
-      - name: 貯金箱と新しい脳みそをGitHubに自動保存
+      - name: 学習結果をGitHubに自動保存
         run: |
           git config user.name "BOAT-AI-Bot"
           git config user.email "bot@users.noreply.github.com"
-          git add race_history.json ai_weights.json 2>/dev/null || true
-          if ! git diff --staged --quiet; then
-            git commit -m "🤖 自動学習: 終了レース回収＆脳みそ更新"
+          git add race_history.json ai_weights.json venue_ranking.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "🤖 自動学習: 全場終了レース回収＆脳みそ更新"
             git pull --rebase
             git push
           else

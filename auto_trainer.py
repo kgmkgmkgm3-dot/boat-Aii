@@ -10,6 +10,7 @@ import boat_ai
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
 HISTORY_FILE = "race_history.json"
+RANKING_FILE = "venue_ranking.json"
 WEIGHTS_FILE = boat_ai.WEIGHTS_FILE
 
 # 全場・全レース対応の設定（上限リミッター解除＆履歴拡大）
@@ -181,6 +182,111 @@ def train_with_validation(history_raw: list, current_weights: dict) -> tuple:
     return True, kept_w
 
 
+
+def build_venue_ranking(history_raw: list, weights: dict, bet_unit: int = 100) -> dict:
+    """全履歴から日付別＆累計の会場別成績ランキング（的中数・的中率・回収率）を集計"""
+    w = boat_ai.sanitize_weights(weights)
+    code_to_place = {code: name for name, code in boat_ai.PLACES.items()}
+
+    def _new_bucket(place_name: str) -> dict:
+        return {
+            "place": place_name, "races": 0,
+            "top_hits": 0, "top_cost": 0, "top_return": 0,
+            "ev_bet_races": 0, "ev_hits": 0, "ev_cost": 0, "ev_return": 0,
+        }
+
+    def _finalize(bucket_map: dict) -> list:
+        out = []
+        for b in bucket_map.values():
+            races = b["races"]
+            if races <= 0:
+                continue
+            top_hr = round(b["top_hits"] / races * 100.0, 1)
+            top_roi = round(b["top_return"] / b["top_cost"] * 100.0, 1) if b["top_cost"] > 0 else 0.0
+            ev_hr = round(b["ev_hits"] / b["ev_bet_races"] * 100.0, 1) if b["ev_bet_races"] > 0 else 0.0
+            ev_roi = round(b["ev_return"] / b["ev_cost"] * 100.0, 1) if b["ev_cost"] > 0 else 0.0
+            out.append({
+                "place": b["place"],
+                "races": races,
+                "top_hits": b["top_hits"],
+                "top_hit_rate": top_hr,
+                "top_cost": b["top_cost"],
+                "top_return": b["top_return"],
+                "top_roi": top_roi,
+                "ev_bet_races": b["ev_bet_races"],
+                "ev_hits": b["ev_hits"],
+                "ev_hit_rate": ev_hr,
+                "ev_cost": b["ev_cost"],
+                "ev_return": b["ev_return"],
+                "ev_roi": ev_roi,
+            })
+        out.sort(key=lambda x: (x["top_hits"], x["top_hit_rate"], x["top_roi"]), reverse=True)
+        return out
+
+    by_date_buckets = {}
+    cum_buckets = {}
+
+    for item in history_raw:
+        rec = _deserialize_record(item)
+        data = rec.get("data")
+        odds_map = rec.get("odds_map") or {}
+        tri = rec.get("trifecta") or []
+        if not data or not odds_map or not tri:
+            continue
+
+        key = rec.get("key", "")
+        parts = key.split("_")
+        date_str = parts[0] if len(parts) >= 1 and len(parts[0]) == 8 else str(data.get("date", ""))
+        place = data.get("place") or (code_to_place.get(parts[1]) if len(parts) >= 2 else "")
+        if not date_str or not place:
+            continue
+
+        winning_map = dict(tri)
+        _, trifecta_probs, _ = boat_ai.score_boats(data, [], weights=w)
+        dist = boat_ai.analyze_market_distortion(trifecta_probs, odds_map)
+
+        top_bets = [c for c, _ in sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]]
+        top_cost = len(top_bets) * bet_unit
+        top_ret = sum(winning_map[c] * bet_unit // 100 for c in top_bets if c in winning_map)
+        top_hit = 1 if top_ret > 0 else 0
+
+        ev_bets = [c for c, _, _, _ in dist["ev_picks"][:4]]
+        ev_cost = len(ev_bets) * bet_unit
+        ev_ret = sum(winning_map[c] * bet_unit // 100 for c in ev_bets if c in winning_map)
+        ev_hit = 1 if ev_ret > 0 else 0
+
+        d_map = by_date_buckets.setdefault(date_str, {})
+        for target_map in (d_map, cum_buckets):
+            bk = target_map.setdefault(place, _new_bucket(place))
+            bk["races"] += 1
+            bk["top_hits"] += top_hit
+            bk["top_cost"] += top_cost
+            bk["top_return"] += top_ret
+            if ev_bets:
+                bk["ev_bet_races"] += 1
+                bk["ev_hits"] += ev_hit
+                bk["ev_cost"] += ev_cost
+                bk["ev_return"] += ev_ret
+
+    sorted_dates = sorted(by_date_buckets.keys(), reverse=True)[:14]
+    by_date_out = {d: _finalize(by_date_buckets[d]) for d in sorted_dates}
+    now_str = datetime.datetime.now(JST).strftime("%Y/%m/%d %H:%M")
+
+    return {
+        "updated_at": now_str,
+        "latest_date": sorted_dates[0] if sorted_dates else "",
+        "dates": sorted_dates,
+        "by_date": by_date_out,
+        "cumulative": _finalize(cum_buckets),
+        "total_races": sum(b["races"] for b in cum_buckets.values()),
+    }
+
+
+def save_venue_ranking(ranking: dict, filepath: str = RANKING_FILE) -> None:
+    with open(filepath, "w", encoding="utf-8") as f:
+        json.dump(ranking, f, ensure_ascii=False, indent=2)
+
+
 def main():
     t0 = time.time()
     now_jst = datetime.datetime.now(JST)
@@ -252,6 +358,18 @@ def main():
     if updated or (not os.path.exists(WEIGHTS_FILE) and len(history) >= MIN_TRAIN_RACES):
         boat_ai.save_weights(new_weights, WEIGHTS_FILE)
         print(f"🧠 {WEIGHTS_FILE} を保存しました（累計 {new_weights.get('trained_races', 0)}R）")
+
+    if history:
+        try:
+            ranking_weights = new_weights if updated else weights
+            ranking = build_venue_ranking(history, ranking_weights)
+            save_venue_ranking(ranking, RANKING_FILE)
+            latest_d = ranking.get("latest_date", "-")
+            top_v = (ranking.get("by_date", {}).get(latest_d) or [{}])[0]
+            top_txt = f"{top_v.get('place', '-')} {top_v.get('top_hits', 0)}/{top_v.get('races', 0)}R" if top_v else "-"
+            print(f"🏆 会場別ランキング保存完了 ({RANKING_FILE}) / 最新日({latest_d}) 1位: {top_txt}")
+        except Exception as e:
+            print(f"⚠️ 会場別ランキング生成エラー: {e}")
 
     elapsed = round(time.time() - t0, 1)
     print(f"🏁 完了！（所要時間: {elapsed}秒）")

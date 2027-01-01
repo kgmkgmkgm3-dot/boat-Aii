@@ -1085,6 +1085,129 @@ st.markdown(
 )
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def load_venue_ranking_data(weights_sig: str = "") -> dict:
+    """venue_ranking.json を0秒読込（未作成なら race_history.json から即集計）"""
+    rank_path = "venue_ranking.json"
+    if os.path.exists(rank_path):
+        try:
+            with open(rank_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and (data.get("by_date") or data.get("cumulative")):
+                return data
+        except Exception:
+            pass
+
+    hist_path = "race_history.json"
+    if os.path.exists(hist_path):
+        try:
+            import auto_trainer
+            with open(hist_path, "r", encoding="utf-8") as f:
+                hist = json.load(f)
+            if isinstance(hist, list) and hist:
+                w = boat_ai.load_weights()
+                return auto_trainer.build_venue_ranking(hist, w)
+        except Exception:
+            pass
+    return {}
+
+
+def render_venue_ranking_panel(ai_weights: dict):
+    """素人目でも1秒でわかる 会場別 的中数・的中率ランキング"""
+    w_sig = f"{ai_weights.get('trained_races', 0)}_{ai_weights.get('last_updated', '')}"
+    ranking = load_venue_ranking_data(w_sig)
+
+    with st.expander("🏆 全場ランキング（的中数・的中率をひと目比較）", expanded=True):
+        if not ranking or not ranking.get("dates"):
+            st.caption("毎晩22:45の自動学習が終わると、ここに全場の的中数＆的中率ランキングが自動表示されます。")
+            return
+
+        dates = ranking["dates"]
+        latest_d = dates[0]
+        latest_fmt = f"{int(latest_d[4:6])}/{int(latest_d[6:])}"
+        scope = pick_chips(
+            "表示期間",
+            [f"最新日（{latest_fmt}）", "直近累計（全履歴）"],
+            f"最新日（{latest_fmt}）",
+            key="chips_venue_rank_scope",
+        )
+
+        if scope.startswith("直近累計"):
+            rows = ranking.get("cumulative", [])
+            sub_lbl = f"全{len(dates)}日分・計{ranking.get('total_races', 0)}R"
+        else:
+            sel_date = latest_d
+            if len(dates) > 1:
+                sel_date = st.selectbox(
+                    "日付をえらぶ",
+                    dates,
+                    index=0,
+                    format_func=lambda d: f"{d[:4]}/{d[4:6]}/{d[6:]}（最新日）" if d == latest_d else f"{d[:4]}/{d[4:6]}/{d[6:]}",
+                    key="sel_venue_rank_date",
+                )
+            rows = ranking.get("by_date", {}).get(sel_date, [])
+            total_d = sum(r.get("races", 0) for r in rows)
+            sub_lbl = f"{int(sel_date[4:6])}/{int(sel_date[6:])} 全{len(rows)}場・計{total_d}R"
+
+        if not rows:
+            st.caption("この日のランキングデータはまだありません。")
+            return
+
+        tot_r = sum(r["races"] for r in rows)
+        tot_th = sum(r["top_hits"] for r in rows)
+        tot_tc = sum(r["top_cost"] for r in rows)
+        tot_tr = sum(r["top_return"] for r in rows)
+        tot_hr = (tot_th / tot_r * 100.0) if tot_r > 0 else 0.0
+        tot_roi = (tot_tr / tot_tc * 100.0) if tot_tc > 0 else 0.0
+        tot_cls = "alloc-v alloc-v-pos" if tot_roi >= 100.0 else "alloc-v"
+
+        st.markdown(
+            f'<div class="panel-label" style="margin-top:4px;">'
+            f'<span>的中数が多い順（6点予想ベース）</span>'
+            f'<span class="panel-sub">{sub_lbl}</span>'
+            f'</div>'
+            f'<div class="alloc-summary" style="margin-top:4px;">'
+            f'<div><div class="alloc-k">全体的中数</div><div class="alloc-v">{tot_th}/{tot_r}R</div></div>'
+            f'<div><div class="alloc-k">全体的中率</div><div class="alloc-v">{tot_hr:.1f}%</div></div>'
+            f'<div><div class="alloc-k">全体回収率</div><div class="{tot_cls}">{tot_roi:.1f}%</div></div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+        medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+        max_hr = max((r["top_hit_rate"] for r in rows), default=50.0)
+        for idx, r in enumerate(rows, start=1):
+            rank_ico = medals.get(idx, f"{idx}位")
+            bar_w = min(100, int(r["top_hit_rate"] / max(max_hr, 1.0) * 100))
+            roi_color = "#059669" if r["top_roi"] >= 100.0 else "#DC2626"
+            ev_txt = (
+                f"お宝 {r['ev_hits']}/{r['ev_bet_races']}R（回収{r['ev_roi']:.0f}%）"
+                if r["ev_bet_races"] > 0 else "お宝 見送りのみ"
+            )
+            st.markdown(
+                f'<div class="wt-racer" style="padding:9px 11px;margin-bottom:6px;">'
+                f'<div class="wt-racer-top">'
+                f'<div style="display:flex;align-items:center;gap:7px;">'
+                f'<span style="font-size:15px;font-weight:900;min-width:28px;">{rank_ico}</span>'
+                f'<span class="racer-name" style="font-size:14.5px;">{r["place"]}</span>'
+                f'<span class="class-tag">{r["races"]}R</span>'
+                f'</div>'
+                f'<div style="text-align:right;flex-shrink:0;">'
+                f'<span style="font-size:16px;font-weight:900;color:#0F172A;">{r["top_hits"]}的中</span>'
+                f'<span style="font-size:12px;font-weight:800;color:#0369A1;margin-left:6px;">{r["top_hit_rate"]:.1f}%</span>'
+                f'</div></div>'
+                f'<div class="bar-track" style="margin:5px 0 4px 0;"><div class="bar-fill" style="width:{bar_w}%;"></div></div>'
+                f'<div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;font-weight:700;">'
+                f'<span>6点回収率 <b style="color:{roi_color};">{r["top_roi"]:.1f}%</b></span>'
+                f'<span>{ev_txt}</span>'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
+
+        if ranking.get("updated_at"):
+            st.caption(f"※ 最終集計：{ranking['updated_at']}（1点100円換算・自動学習データより）")
+
+
 def set_mode(m: str):
     st.session_state["active_mode"] = m
 
@@ -2175,6 +2298,7 @@ elif active_mode == "scanner":
 # モード3：📊 答え合わせ ＆ 自律学習
 # ============================================================
 elif active_mode == "backtest":
+    render_venue_ranking_panel(ai_weights)
     bt_picked_date = st.session_state.get("bt_date", today_jst)
     bt_place = render_place_selector(bt_picked_date, "bt_selected_place", "bt", "① 答え合わせする場")
     bt_date_str = bt_picked_date.strftime("%Y%m%d")

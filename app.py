@@ -75,12 +75,13 @@ MARK_STYLE = {
 st.markdown(
     """
 <style>
+:root { color-scheme: light !important; }
 #MainMenu, footer, header { visibility: hidden; }
 .stDeployButton { display: none; }
 
 /* ============================================================
    BOAT AI — ⑦ Warm Ivory × Obsidian Black & Champagne Gold
-   130点モバイル視認性＆iPhoneダークモード完全耐性テーマ
+   イメージ⑦完全再現 ＋ iPhoneダークモード完全耐性
    ============================================================ */
 .stApp,
 [data-testid="stAppViewContainer"],
@@ -96,7 +97,7 @@ html, body, [class*="css"] {
     -webkit-font-smoothing: antialiased;
 }
 .block-container {
-    padding-top: 0.9rem;
+    padding-top: 0.75rem;
     padding-bottom: 3.6rem;
     max-width: 680px;
 }
@@ -109,45 +110,175 @@ html, body, [class*="css"] {
 }
 [data-testid="stCaptionContainer"] p,
 .stCaption {
-    color: #6E675C !important;
-    font-size: 12px !important;
+    color: #7A7265 !important;
+    font-size: 11.5px !important;
 }
 
-/* エキスパンダー：漆黒×シャンパンゴールド見出し＋純白ボディ */
+/* 通常エキスパンダー：軽やかな純白×ゴールド細線（黒く重くしない！） */
 [data-testid="stExpander"] {
     background-color: #FFFFFF !important;
-    border: 1.5px solid #DEC68B !important;
-    border-radius: 15px !important;
+    border: 1.5px solid #E5DAC2 !important;
+    border-radius: 13px !important;
     overflow: hidden !important;
-    box-shadow: 0 4px 16px rgba(20, 21, 25, 0.06) !important;
-    margin-bottom: 10px !important;
+    box-shadow: 0 2px 8px rgba(20, 21, 25, 0.04) !important;
+    margin-bottom: 9px !important;
 }
 [data-testid="stExpander"] summary,
 [data-testid="stExpander"] details summary {
-    background: linear-gradient(135deg, #1F2128 0%, #101116 100%) !important;
-    color: #F3D58A !important;
-    border-bottom: 2px solid #C59B43 !important;
-    padding: 12px 15px !important;
+    background-color: #FFFFFF !important;
+    background-image: none !important;
+    color: #141519 !important;
+    border-bottom: none !important;
+    padding: 10px 14px !important;
     font-weight: 800 !important;
 }
 [data-testid="stExpander"] summary p,
 [data-testid="stExpander"] summary span,
 [data-testid="stExpander"] details summary p {
-    color: #F3D58A !important;
+    color: #141519 !important;
     font-weight: 800 !important;
-    letter-spacing: 0.02em;
+    font-size: 13px !important;
 }
 [data-testid="stExpander"] summary svg {
-    fill: #F3D58A !important;
-    color: #F3D58A !important;
+    fill: #966D1B !important;
+    color: #966D1B !important;
 }
 [data-testid="stExpanderDetails"] {
     background-color: #FFFFFF !important;
     color: #141519 !important;
+    border-top: 1px solid #F0E8D8 !important;
     padding-top: 10px !important;
 }
 
-/* コピー用コードブロックをスマホで折り返し＆見やすく */
+/* ⑦ イメージ完全再現：漆黒×ゴールド見出し＋純白カード（全場ランキング・AI推奨レース用） */
+.lux-card {
+    background: #FFFFFF;
+    border: 1.5px solid #DEC68B;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 6px 20px rgba(20, 21, 25, 0.07);
+    margin: 10px 0 13px 0;
+}
+.lux-card-head {
+    background: linear-gradient(135deg, #21232A 0%, #101116 100%);
+    padding: 13px 16px;
+    border-bottom: 2px solid #C59B43;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.lux-head-title {
+    font-size: 16px; font-weight: 900; color: #F3D58A; letter-spacing: 0.03em; line-height: 1.2;
+}
+.lux-head-sub {
+    font-size: 9.5px; font-weight: 700; color: #B8AE9B; letter-spacing: 0.1em; margin-top: 2px;
+}
+.lux-head-ico {
+    font-size: 22px; line-height: 1; flex-shrink: 0;
+}
+.lux-card-body {
+    padding: 13px 15px 14px 15px;
+    background: #FFFFFF;
+}
+.lux-kpi-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+    padding-bottom: 12px; margin-bottom: 10px;
+    border-bottom: 1px solid #EFEAE0;
+}
+.lux-kpi-cell {
+    display: flex; align-items: baseline; justify-content: center; gap: 7px;
+    padding: 2px 6px;
+}
+.lux-kpi-cell:first-child { border-right: 1px solid #EFEAE0; }
+.lux-kpi-lbl { font-size: 11.5px; font-weight: 800; color: #8A7F6D; }
+.lux-kpi-val { font-size: 24px; font-weight: 900; color: #141519; letter-spacing: -0.02em; line-height: 1; }
+.lux-kpi-up { font-size: 13px; font-weight: 900; color: #C59B43; }
+
+.lux-rank-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 2px;
+    border-bottom: 1px solid #F3EEE4;
+}
+.lux-rank-row:last-child { border-bottom: none; padding-bottom: 2px; }
+.lux-rank-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.lux-rank-ico { font-size: 15px; font-weight: 900; color: #8C651B; min-width: 26px; text-align: center; }
+.lux-rank-place { font-size: 14.5px; font-weight: 900; color: #141519; white-space: nowrap; }
+.lux-rank-right { width: 54%; flex-shrink: 0; }
+.lux-rank-nums {
+    display: flex; justify-content: space-between; font-size: 11px; font-weight: 800;
+    color: #3D3830; margin-bottom: 4px;
+}
+.lux-rank-bar-track {
+    width: 100%; height: 6px; border-radius: 999px; background: #1E2027; overflow: hidden;
+}
+.lux-rank-bar-fill {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #E8C97A 0%, #C59B43 100%);
+}
+
+/* ⑦ AI推奨レース：2×3 6艇グリッド ＋ 3連単フォーカスカード */
+.lux-race-card {
+    background: #FFFFFF;
+    border: 1.5px solid #DEC68B;
+    border-radius: 16px;
+    padding: 15px 15px 14px 15px;
+    margin: 10px 0 12px 0;
+    box-shadow: 0 6px 20px rgba(20, 21, 25, 0.06);
+}
+.lux-race-top {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    margin-bottom: 11px;
+}
+.lux-race-title { font-size: 17px; font-weight: 900; color: #141519; line-height: 1.2; }
+.lux-race-sub { font-size: 11.5px; font-weight: 700; color: #7A7265; margin-top: 3px; }
+.lux-conf-pill {
+    font-size: 11px; font-weight: 900; padding: 5px 11px; border-radius: 999px;
+    background: linear-gradient(135deg, #C8A048 0%, #A97E26 100%);
+    color: #FFFFFF; letter-spacing: 0.03em; white-space: nowrap; flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(178, 132, 38, 0.28);
+}
+.lux-conf-pill-red { background: #DC2626; }
+.lux-conf-pill-skip { background: #8A7F6D; }
+
+.lux-6grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px;
+    padding: 10px 2px 12px 2px;
+    border-top: 1px solid #F0E9DC;
+    border-bottom: 1px solid #F0E9DC;
+    margin-bottom: 12px;
+}
+.lux-6cell {
+    display: flex; align-items: center; gap: 6px; min-width: 0;
+}
+.lux-6name {
+    font-size: 12.5px; font-weight: 800; color: #141519;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lux-6pct { font-size: 10px; font-weight: 700; color: #8A7F6D; }
+
+.lux-focus-box {
+    background: #FAF7F0;
+    border: 1px solid #EAE0CB;
+    border-radius: 12px;
+    padding: 11px 13px;
+}
+.lux-focus-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+}
+.lux-focus-title { font-size: 13px; font-weight: 900; color: #141519; }
+.lux-focus-tag {
+    font-size: 10.5px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+    background: #C59B43; color: #FFFFFF;
+}
+.lux-focus-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 0;
+    border-top: 1px dashed #E5DAC2;
+}
+.lux-focus-row:first-of-type { border-top: none; }
+.lux-focus-odd { font-size: 14px; font-weight: 900; color: #141519; }
+.lux-focus-role { font-size: 11.5px; font-weight: 800; color: #8C651B; margin-left: 5px; }
+
+/* コピー用コードブロック */
 .stCode pre, [data-testid="stCode"] pre {
     white-space: pre-wrap !important;
     word-break: break-word !important;
@@ -182,30 +313,30 @@ html, body, [class*="css"] {
     font-weight: 800 !important;
 }
 
-/* ブランドヘッダー：大人のアイボリー＆黒金プロ仕様 */
+/* ブランドヘッダー */
 .brand-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 4px 2px 13px 2px;
-    border-bottom: 1.5px solid #E3D7BF;
-    margin-bottom: 14px;
+    padding: 2px 2px 11px 2px;
+    border-bottom: 1px solid #E5DAC2;
+    margin-bottom: 11px;
 }
 .brand-left { display: flex; align-items: center; gap: 10px; }
 .brand-emblem {
-    width: 36px; height: 36px; border-radius: 10px;
+    width: 35px; height: 35px; border-radius: 10px;
     background: linear-gradient(135deg, #22252D 0%, #101116 100%);
     border: 1.5px solid #C59B43;
-    color: #F3D58A; font-weight: 900; font-size: 15px;
+    color: #F3D58A; font-weight: 900; font-size: 14px;
     display: inline-flex; align-items: center; justify-content: center;
-    box-shadow: 0 3px 10px rgba(20, 21, 25, 0.16);
+    box-shadow: 0 3px 9px rgba(20, 21, 25, 0.14);
     flex-shrink: 0;
 }
 .brand-title {
-    font-size: 22px; font-weight: 900; letter-spacing: 0.08em; color: #141519;
+    font-size: 21px; font-weight: 900; letter-spacing: 0.08em; color: #141519;
     line-height: 1.08;
 }
 .brand-accent { color: #B28426; }
 .brand-sub {
-    font-size: 9px; font-weight: 800; letter-spacing: 0.14em; color: #8A7F6D;
+    font-size: 8.5px; font-weight: 800; letter-spacing: 0.13em; color: #8A7F6D;
     margin-top: 2px;
 }
 .brand-tag {
@@ -218,7 +349,7 @@ html, body, [class*="css"] {
     white-space: nowrap;
 }
 
-/* 全ボタン：純白×ウォームゴールド枠 / 選択中は漆黒×ゴールド（ダークモード完全耐性） */
+/* 全ボタン */
 .stButton button,
 .stDownloadButton button,
 [data-testid="stPopover"] button,
@@ -226,8 +357,9 @@ button[data-testid="stBaseButton-secondary"] {
     border-radius: 12px !important;
     font-weight: 800 !important;
     font-size: 13.5px !important;
-    min-height: 43px !important;
+    min-height: 42px !important;
     background-color: #FFFFFF !important;
+    background-image: none !important;
     color: #141519 !important;
     border: 1.5px solid #E3D7BF !important;
     box-shadow: 0 2px 6px rgba(20, 21, 25, 0.04) !important;
@@ -260,11 +392,6 @@ button[data-testid="stBaseButton-primary"] {
 button[data-testid="stBaseButton-primary"] p {
     color: #F3D58A !important;
 }
-.stButton button[kind="primary"]:hover,
-button[data-testid="stBaseButton-primary"]:hover {
-    filter: brightness(1.08);
-    color: #FAE4A8 !important;
-}
 .stButton button:disabled {
     background-color: #ECE7DC !important;
     color: #9C9486 !important;
@@ -274,33 +401,45 @@ button[data-testid="stBaseButton-primary"]:hover {
     color: #9C9486 !important;
 }
 
-/* ピル（開催場・レース番号・予算チップ） */
+/* ピル（iPhoneダークモードでの白黒反転を完全封殺！） */
+[data-testid="stButtonGroup"] button,
+button[kind="pills"],
 button[data-testid="stBaseButton-pills"] {
     background-color: #FFFFFF !important;
+    background-image: none !important;
     color: #141519 !important;
     border: 1.5px solid #E3D7BF !important;
     font-weight: 800 !important;
+    font-size: 12.5px !important;
     border-radius: 999px !important;
-    padding: 4px 13px !important;
+    padding: 4px 11px !important;
     box-shadow: 0 1px 3px rgba(20, 21, 25, 0.04) !important;
 }
+[data-testid="stButtonGroup"] button p,
+[data-testid="stButtonGroup"] button span,
+button[kind="pills"] p,
+button[kind="pills"] span,
 button[data-testid="stBaseButton-pills"] p,
 button[data-testid="stBaseButton-pills"] span {
     color: #141519 !important;
 }
-button[data-testid="stBaseButton-pills"]:hover {
-    border-color: #C59B43 !important;
-    background-color: #FBF6EA !important;
-}
+[data-testid="stButtonGroup"] button[aria-pressed="true"],
+[data-testid="stButtonGroup"] button[kind="pillsActive"],
+button[kind="pillsActive"],
 button[data-testid="stBaseButton-pillsActive"] {
     background: linear-gradient(135deg, #22252D 0%, #101116 100%) !important;
     color: #F3D58A !important;
     border: 1.5px solid #C59B43 !important;
     font-weight: 900 !important;
     border-radius: 999px !important;
-    padding: 4px 13px !important;
     box-shadow: 0 3px 10px rgba(20, 21, 25, 0.16) !important;
 }
+[data-testid="stButtonGroup"] button[aria-pressed="true"] p,
+[data-testid="stButtonGroup"] button[aria-pressed="true"] span,
+[data-testid="stButtonGroup"] button[kind="pillsActive"] p,
+[data-testid="stButtonGroup"] button[kind="pillsActive"] span,
+button[kind="pillsActive"] p,
+button[kind="pillsActive"] span,
 button[data-testid="stBaseButton-pillsActive"] p,
 button[data-testid="stBaseButton-pillsActive"] span {
     color: #F3D58A !important;
@@ -314,19 +453,19 @@ button[data-testid="stBaseButton-pillsActive"] span {
 .stLinkButton > a p, .stLinkButton > a span {
     color: #141519 !important;
 }
-.stLinkButton > a:hover {
-    background: #FBF6EA !important; border-color: #C59B43 !important;
-}
 
-/* セレクトボックス＆入力欄も純白×濃墨で統一（ダークモード黒潰れ防止） */
+/* セレクトボックス＆入力欄（iPhoneダークモードでの黒潰れを完全封殺！） */
+[data-testid="stSelectbox"] div[data-baseweb="select"] > div,
 div[data-baseweb="select"] > div,
 div[data-baseweb="input"] > div,
 div[data-baseweb="base-input"] {
     background-color: #FFFFFF !important;
+    background-image: none !important;
     border: 1.5px solid #DDD1B8 !important;
     color: #141519 !important;
     border-radius: 11px !important;
 }
+[data-testid="stSelectbox"] div[data-baseweb="select"] *,
 div[data-baseweb="select"] span,
 div[data-baseweb="select"] div,
 div[data-baseweb="input"] input {
@@ -334,22 +473,21 @@ div[data-baseweb="input"] input {
     -webkit-text-fill-color: #141519 !important;
 }
 div[data-baseweb="select"] svg {
-    fill: #5C564D !important;
+    fill: #8C651B !important;
+    color: #8C651B !important;
 }
 
 .panel-label {
-    font-size: 12.5px; font-weight: 900; color: #8C651B; margin: 14px 0 7px 2px;
+    font-size: 12px; font-weight: 900; color: #8C651B; margin: 12px 0 6px 2px;
     display: flex; align-items: center; justify-content: space-between;
-    letter-spacing: 0.01em;
 }
 .panel-sub { font-size: 11px; color: #857D70; font-weight: 700; }
 .sec-label {
-    font-size: 13px; font-weight: 900; color: #141519; margin: 16px 0 8px 2px;
+    font-size: 13px; font-weight: 900; color: #141519; margin: 15px 0 8px 2px;
     display: flex; align-items: center; justify-content: space-between;
 }
 .sec-sub { font-size: 11px; color: #857D70; font-weight: 700; }
 
-/* 3タブ切替：アイボリーサンド枠 × 漆黒ゴールド選択 */
 .stTabs [data-baseweb="tab-list"] {
     gap: 6px; background: #EAE3D5 !important; padding: 5px; border-radius: 13px;
     border: 1px solid #DDD2BC;
@@ -381,19 +519,18 @@ div[data-baseweb="select"] svg {
 }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
-/* レース・ヒーローカード */
 .race-hero {
     background: #FFFFFF;
     border: 1.5px solid #DEC68B;
     border-top: 4px solid #141519;
-    border-radius: 15px; padding: 15px 16px; margin: 12px 0 11px 0;
+    border-radius: 15px; padding: 14px 16px; margin: 11px 0 10px 0;
     box-shadow: 0 5px 16px rgba(20, 21, 25, 0.05);
 }
 .race-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.race-hero-name { font-size: 21px; font-weight: 900; color: #141519; letter-spacing: 0.01em; }
-.race-hero-date { font-size: 12px; color: #857D70; font-weight: 700; }
-.race-hero-sub { font-size: 12.5px; color: #5C564D; margin-top: 3px; font-weight: 600; }
-.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.race-hero-name { font-size: 20px; font-weight: 900; color: #141519; }
+.race-hero-date { font-size: 11.5px; color: #857D70; font-weight: 700; }
+.race-hero-sub { font-size: 12px; color: #5C564D; margin-top: 3px; font-weight: 600; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .info-chip {
     font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 7px;
     background: #F7F4EE; color: #3D3830; border: 1px solid #E3D7BF;
@@ -402,7 +539,6 @@ div[data-baseweb="select"] svg {
 .info-chip-warn { background: #FFFBEB; color: #B45309; border-color: #FCD34D; }
 .info-chip-boost { background: #FBF6EA; color: #8C651B; border-color: #DEC68B; }
 
-/* オリジナル展示カード */
 .orig-card {
     background: #FFFFFF; border: 1.5px solid #C59B43; border-radius: 15px;
     padding: 13px 14px; margin: 10px 0 12px 0;
@@ -432,19 +568,17 @@ div[data-baseweb="select"] svg {
 }
 .orig-eval-plain { color: #857D70; font-size: 11px; font-weight: 600; }
 
-/* 見送りセンサー（信号機カラーは視認性最優先でくっきり） */
-.danger-banner { border-radius: 14px; padding: 12px 15px; margin-bottom: 10px; }
+.danger-banner { border-radius: 14px; padding: 11px 14px; margin-bottom: 10px; }
 .danger-red { background: #FEF2F2; border: 1.5px solid #DC2626; }
 .danger-yellow { background: #FFFBEB; border: 1.5px solid #D97706; }
 .danger-green { background: #F0FDF4; border: 1.5px solid #16A34A; }
-.danger-title { font-size: 14px; font-weight: 900; margin-bottom: 4px; }
+.danger-title { font-size: 13.5px; font-weight: 900; margin-bottom: 3px; }
 .danger-red .danger-title { color: #B91C1C; }
 .danger-yellow .danger-title { color: #92400E; }
 .danger-green .danger-title { color: #166534; }
-.danger-desc { font-size: 12.5px; color: #1F242D; line-height: 1.55; font-weight: 600; }
-.danger-reasons { font-size: 11.5px; color: #5C564D; margin-top: 5px; line-height: 1.6; }
+.danger-desc { font-size: 12px; color: #1F242D; line-height: 1.5; font-weight: 600; }
+.danger-reasons { font-size: 11.5px; color: #5C564D; margin-top: 4px; line-height: 1.55; }
 
-/* 急落レーダー */
 .radar-box {
     background: #FFF7ED; border: 1.5px solid #EA580C;
     border-radius: 14px; padding: 12px 15px; margin: 10px 0 12px 0;
@@ -466,7 +600,6 @@ div[data-baseweb="select"] svg {
     background: #FBF6EA; color: #8C651B; border: 1px solid #DEC68B;
 }
 
-/* 自信度＆結論カード（フラッグシップ仕様） */
 .wt-verdict {
     background: #FFFFFF; border: 1.5px solid #C59B43;
     border-radius: 15px; padding: 15px 16px; margin-bottom: 11px;
@@ -475,8 +608,7 @@ div[data-baseweb="select"] svg {
 .wt-verdict-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
 .conf-badge {
     display: inline-flex; align-items: center; gap: 5px;
-    font-size: 12.5px; font-weight: 900; padding: 4px 12px; border-radius: 8px;
-    letter-spacing: 0.02em;
+    font-size: 12px; font-weight: 900; padding: 4px 11px; border-radius: 8px;
 }
 .conf-s { background: linear-gradient(135deg, #22252D 0%, #101116 100%); color: #F3D58A; border: 1.5px solid #C59B43; }
 .conf-a { background: #B28426; color: #FFFFFF; }
@@ -491,15 +623,14 @@ div[data-baseweb="select"] svg {
 .wt-lbl { font-size: 12px; font-weight: 800; color: #857D70; }
 .wt-val { font-size: 14px; font-weight: 800; color: #141519; text-align: right; }
 
-/* 艇番バッジ＆印 */
 .boat-badge {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 31px; height: 31px; border-radius: 8px; font-weight: 900; font-size: 15px; line-height: 1; flex-shrink: 0;
+    width: 30px; height: 30px; border-radius: 8px; font-weight: 900; font-size: 15px; line-height: 1; flex-shrink: 0;
     box-shadow: 0 1px 3px rgba(20, 21, 25, 0.16);
 }
 .boat-badge-sm {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 24px; height: 24px; border-radius: 6px; font-weight: 900; font-size: 12.5px; line-height: 1; flex-shrink: 0;
+    width: 22px; height: 22px; border-radius: 6px; font-weight: 900; font-size: 12px; line-height: 1; flex-shrink: 0;
     box-shadow: 0 1px 2px rgba(20, 21, 25, 0.12);
 }
 .mark-pill {
@@ -507,7 +638,6 @@ div[data-baseweb="select"] svg {
     width: 28px; height: 28px; border-radius: 999px; font-size: 16px; font-weight: 900; flex-shrink: 0;
 }
 
-/* 選手カード＆ランキング行カード（130点の見やすさ） */
 .wt-racer {
     background: #FFFFFF; border: 1.5px solid #EAE2D2; border-radius: 14px;
     padding: 11px 13px; margin-bottom: 8px;
@@ -528,10 +658,9 @@ div[data-baseweb="select"] svg {
 .class-a1 { background: #141519; color: #F3D58A; border-color: #C59B43; }
 .wt-kg { font-size: 10.5px; color: #857D70; font-weight: 700; margin-left: 5px; }
 .boost-dot { font-size: 10.5px; font-weight: 800; color: #B28426; margin-left: 4px; }
-.prob-val { font-size: 18.5px; font-weight: 900; color: #141519; line-height: 1.05; }
+.prob-val { font-size: 18px; font-weight: 900; color: #141519; line-height: 1.05; }
 .score-sub { font-size: 11px; color: #857D70; font-weight: 700; }
 
-/* シャンパンゴールド → 漆黒グラデーションバー */
 .bar-track { width: 100%; height: 6px; border-radius: 999px; background: #EFEAE0; margin: 8px 0 7px 0; overflow: hidden; }
 .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #DFBE6F 0%, #B88A2E 68%, #141519 100%); }
 .metrics-grid {
@@ -542,18 +671,16 @@ div[data-baseweb="select"] svg {
 }
 .metrics-grid b { color: #141519; font-weight: 900; }
 
-/* KPI サマリーバー（ランキング・資金配分） */
 .alloc-summary {
     background: #FAF8F3; border: 1.5px solid #DEC68B; border-radius: 14px;
     padding: 13px 12px; margin: 8px 0 11px 0;
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center;
     box-shadow: 0 3px 10px rgba(197, 155, 67, 0.09);
 }
-.alloc-k { font-size: 11px; color: #7C756A; font-weight: 800; letter-spacing: 0.02em; }
+.alloc-k { font-size: 11px; color: #7C756A; font-weight: 800; }
 .alloc-v { font-size: 18px; color: #141519; font-weight: 900; margin-top: 3px; }
 .alloc-v-pos { color: #966D1B; }
 
-/* 買い目カード */
 .bet-card {
     background: #FFFFFF; border: 1.5px solid #EAE2D2; border-radius: 14px;
     padding: 12px 14px; margin-bottom: 8px; box-shadow: 0 2px 7px rgba(20, 21, 25, 0.04);
@@ -587,7 +714,6 @@ div[data-baseweb="select"] svg {
     border-radius: 5px; margin-top: 4px; background: #FBF6EA; color: #8C651B; border: 1px solid #DEC68B;
 }
 
-/* お宝スキャナーカード */
 .scan-card {
     background: #FFFFFF; border: 1.5px solid #EAE2D2; border-radius: 14px;
     padding: 13px 15px; margin-bottom: 7px; box-shadow: 0 2px 7px rgba(20, 21, 25, 0.04);
@@ -601,7 +727,6 @@ div[data-baseweb="select"] svg {
 .scan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
 .scan-meta { font-size: 12.5px; color: #3D3830; line-height: 1.65; font-weight: 600; }
 
-/* noteお宝パック・VIPバナー */
 .pack-banner {
     background: linear-gradient(135deg, #1F2128 0%, #101116 100%);
     border: 1.5px solid #C59B43; border-radius: 15px;
@@ -611,7 +736,6 @@ div[data-baseweb="select"] svg {
 .pack-banner-title { font-size: 14.5px; font-weight: 900; color: #F3D58A; margin-bottom: 4px; }
 .pack-banner-sub { font-size: 12px; color: #E4D8BF; font-weight: 600; line-height: 1.55; }
 
-/* 投票カンペ＆答え合わせ */
 .kanpe-box {
     background: #FBF6EA; border: 1.5px solid #DEC68B; border-radius: 12px;
     padding: 11px 14px; margin: 8px 0 11px 0; font-size: 13.5px; color: #141519; line-height: 1.7;
@@ -1275,6 +1399,80 @@ def load_venue_ranking_data(weights_sig: str = "") -> dict:
     return {}
 
 
+def render_lux_ranking_hero(ai_weights: dict, max_rows: int = 4):
+    """⑦イメージ完全再現：漆黒×ゴールド見出しのフラッグシップ全場ランキングカード"""
+    w_sig = f"{ai_weights.get('trained_races', 0)}_{ai_weights.get('last_updated', '')}"
+    ranking = load_venue_ranking_data(w_sig)
+    dates = ranking.get("dates", []) if ranking else []
+
+    if not dates:
+        st.markdown(
+            '<div class="lux-card">'
+            '<div class="lux-card-head">'
+            '<div><div class="lux-head-title">全場ランキング</div>'
+            '<div class="lux-head-sub">ALL-VENUE PERFORMANCE RANKING</div></div>'
+            '<div class="lux-head-ico">🏆</div>'
+            '</div>'
+            '<div class="lux-card-body">'
+            '<div style="text-align:center;padding:8px 4px;font-size:12.5px;color:#6E675C;font-weight:700;line-height:1.65;">'
+            '毎晩22:45の自動学習が完了すると、<br>ここに全場の的中率・回収率TOPランキングが自動表示されます。'
+            '</div></div></div>',
+            unsafe_allow_html=True,
+        )
+        return
+
+    latest_d = dates[0]
+    rows = ranking.get("by_date", {}).get(latest_d, []) or ranking.get("cumulative", [])
+    if not rows:
+        return
+
+    tot_r = sum(r["races"] for r in rows)
+    tot_th = sum(r["top_hits"] for r in rows)
+    tot_tc = sum(r["top_cost"] for r in rows)
+    tot_tr = sum(r["top_return"] for r in rows)
+    tot_hr = (tot_th / tot_r * 100.0) if tot_r > 0 else 0.0
+    tot_roi = (tot_tr / tot_tc * 100.0) if tot_tc > 0 else 0.0
+
+    medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+    max_hr = max((r["top_hit_rate"] for r in rows), default=50.0)
+    rows_html = []
+    for idx, r in enumerate(rows[:max_rows], start=1):
+        ico = medals.get(idx, f"{idx}位")
+        bar_w = max(12, min(100, int(r["top_hit_rate"] / max(max_hr, 1.0) * 100)))
+        rows_html.append(
+            f'<div class="lux-rank-row">'
+            f'<div class="lux-rank-left">'
+            f'<span class="lux-rank-ico">{ico}</span>'
+            f'<span class="lux-rank-place">{r["place"]}</span>'
+            f'</div>'
+            f'<div class="lux-rank-right">'
+            f'<div class="lux-rank-nums">'
+            f'<span>的中 {r["top_hit_rate"]:.0f}%</span>'
+            f'<span style="color:#8C651B;">回収 {r["top_roi"]:.0f}%</span>'
+            f'</div>'
+            f'<div class="lux-rank-bar-track"><div class="lux-rank-bar-fill" style="width:{bar_w}%;"></div></div>'
+            f'</div></div>'
+        )
+
+    d_lbl = f"{int(latest_d[4:6])}/{int(latest_d[6:])} 全{len(rows)}場 · {tot_r}R集計"
+    st.markdown(
+        f'<div class="lux-card">'
+        f'<div class="lux-card-head">'
+        f'<div><div class="lux-head-title">全場ランキング</div>'
+        f'<div class="lux-head-sub">ALL-VENUE PERFORMANCE · {d_lbl}</div></div>'
+        f'<div class="lux-head-ico">🏆</div>'
+        f'</div>'
+        f'<div class="lux-card-body">'
+        f'<div class="lux-kpi-grid">'
+        f'<div class="lux-kpi-cell"><span class="lux-kpi-lbl">的中率</span><span class="lux-kpi-val">{tot_hr:.0f}%</span><span class="lux-kpi-up">↗</span></div>'
+        f'<div class="lux-kpi-cell"><span class="lux-kpi-lbl">回収率</span><span class="lux-kpi-val">{tot_roi:.0f}%</span><span class="lux-kpi-up">↗</span></div>'
+        f'</div>'
+        f'{"".join(rows_html)}'
+        f'</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
 def render_venue_ranking_panel(ai_weights: dict):
     """素人目でも1秒でわかる 会場別 的中数・的中率ランキング"""
     w_sig = f"{ai_weights.get('trained_races', 0)}_{ai_weights.get('last_updated', '')}"
@@ -1374,20 +1572,20 @@ def render_venue_ranking_panel(ai_weights: dict):
 
 
 MODE_TO_LABEL = {
-    "predict": "🎯 レース予想",
-    "scanner": "🔍 お宝探し",
-    "backtest": "📊 答え合わせ",
-    "brain": "🧠 AI脳みそ",
+    "predict": "レース予想",
+    "scanner": "お宝探し",
+    "backtest": "答え合わせ",
+    "brain": "AI脳みそ",
 }
 LABEL_TO_MODE = {v: k for k, v in MODE_TO_LABEL.items()}
 
 
 def set_mode(m: str):
     st.session_state["active_mode"] = m
-    st.session_state["nav_mode_pills"] = MODE_TO_LABEL.get(m, "🎯 レース予想")
+    st.session_state["nav_mode_pills"] = MODE_TO_LABEL.get(m, "レース予想")
 
 
-cur_mode_label = MODE_TO_LABEL.get(st.session_state["active_mode"], "🎯 レース予想")
+cur_mode_label = MODE_TO_LABEL.get(st.session_state["active_mode"], "レース予想")
 if st.session_state.get("nav_mode_pills") != cur_mode_label:
     st.session_state["nav_mode_pills"] = cur_mode_label
 
@@ -1413,7 +1611,7 @@ if active_mode == "predict":
     place = render_place_selector(picked_date, "selected_place", "pred", "① 開催中のレース場")
     date_str = picked_date.strftime("%Y%m%d")
 
-    with st.expander("📅 別の日付・注目艇・AI設定", expanded=False):
+    with st.expander("別の日付・注目艇・AI設定", expanded=False):
         new_date = st.date_input("開催日（変更するとその日の開催場に自動切替）", value=picked_date, key="single_date")
         date_str = new_date.strftime("%Y%m%d")
 
@@ -1454,7 +1652,7 @@ if active_mode == "predict":
         btn_label = f"🔄 {place} {race}R を最新オッズ＆展示で再取得（読込済）"
         btn_type = "secondary"
     else:
-        btn_label = f"⚡ {place} {race}R を予想する"
+        btn_label = f"{place} {race}R を予想する"
         btn_type = "primary"
 
     run_btn = st.button(btn_label, type=btn_type, use_container_width=True)
@@ -1540,15 +1738,7 @@ if active_mode == "predict":
 
     res = st.session_state.get("last_result")
     if not res:
-        st.markdown(
-            '<div class="guide-card">'
-            '<div class="guide-title">⚡ 最強の使い方（3ステップ）</div>'
-            '<div class="guide-step"><b>1.</b> 「🔍 お宝探し」でおいしいレース発見（そのままnoteパック＆X告知も作れます！）</div>'
-            '<div class="guide-step"><b>2.</b> 勝負レースは<b>「📸 オリジナル展示スクショ」を1枚選ぶだけ</b>で自動反映！</div>'
-            '<div class="guide-step"><b>3.</b> 締切3分前に「🔄 高速再チェック」で急売れサインを確認して投票</div>'
-            '</div>',
-            unsafe_allow_html=True,
-        )
+        render_lux_ranking_hero(ai_weights, max_rows=4)
     else:
         data = res["data"]
         ranked = res["ranked"]
@@ -1780,23 +1970,69 @@ if active_mode == "predict":
             pick_combos = [c for c, _ in top_prob[:4]]
             kanpe_txt = " ／ ".join(format_formation_lines(pick_combos))
 
+        # ⑦イメージ完全再現：AI推奨レース（2×3 6艇カラーグリッド ＋ 3連単フォーカス）
+        pill_extra = (
+            " lux-conf-pill-red" if danger["level"] == "RED"
+            else (" lux-conf-pill-skip" if conf["cls"] == "conf-skip" else "")
+        )
+        grid6_html = []
+        for b_no in range(1, 7):
+            rb_info = ranked_by_boat.get(b_no)
+            if rb_info:
+                _, r_obj = rb_info
+                s_nm = (r_obj["name"] or "").split()[0][:5]
+                s_pct = f'{r_obj["win_prob"]*100:.0f}%'
+            else:
+                s_nm, s_pct = f"{b_no}号艇", "-"
+            grid6_html.append(
+                f'<div class="lux-6cell">{boat_badge(b_no, True)}'
+                f'<div style="min-width:0;"><div class="lux-6name">{s_nm}</div>'
+                f'<div class="lux-6pct">{s_pct}</div></div></div>'
+            )
+
+        role_labels = ["本命", "対抗", "穴推奨", "押さえ"]
+        focus_rows_html = []
+        if danger["level"] == "RED":
+            focus_rows_html.append(
+                '<div style="font-size:12.5px;font-weight:800;color:#B91C1C;padding:4px 0;">🛑 絶対見送りセンサー発動のためケン推奨</div>'
+            )
+        elif ev_list:
+            for fi, (fc, fp, fo, fev) in enumerate(ev_list[:4]):
+                rl = role_labels[min(fi, 3)]
+                focus_rows_html.append(
+                    f'<div class="lux-focus-row">'
+                    f'{combo_html(fc[0], fc[1], fc[2])}'
+                    f'<div><span class="lux-focus-odd">{fo:.1f}倍</span>'
+                    f'<span class="lux-focus-role">({rl} · EV{fev:.2f})</span></div>'
+                    f'</div>'
+                )
+        else:
+            for fi, (fc, fp) in enumerate(top_prob[:4]):
+                rl = role_labels[min(fi, 3)]
+                odd_v = odds_map.get(fc)
+                odd_s = f"{odd_v:.1f}倍" if odd_v else f"{fp*100:.1f}%"
+                focus_rows_html.append(
+                    f'<div class="lux-focus-row">'
+                    f'{combo_html(fc[0], fc[1], fc[2])}'
+                    f'<div><span class="lux-focus-odd">{odd_s}</span>'
+                    f'<span class="lux-focus-role">({rl})</span></div>'
+                    f'</div>'
+                )
+
         st.markdown(
-            f'<div class="wt-verdict">'
-            f'<div class="wt-verdict-head">'
-            f'<span class="conf-badge {conf["cls"]}">{conf["grade"]}</span>'
-            f'<span class="conf-reason">{conf["reason"]}</span>'
+            f'<div class="lux-race-card">'
+            f'<div class="lux-race-top">'
+            f'<div><div class="lux-race-title">AI推奨レース · {res["place"]} {res["race"]}R</div>'
+            f'<div class="lux-race-sub">{conf["reason"]}</div></div>'
+            f'<span class="lux-conf-pill{pill_extra}">{conf["grade"]}</span>'
             f'</div>'
-            f'<div class="wt-grid-row">'
-            f'<span class="wt-lbl">本命 ◎</span>'
-            f'<span class="wt-val" style="display:flex;align-items:center;gap:5px;">{honmei_html}</span>'
+            f'<div class="lux-6grid">{"".join(grid6_html)}</div>'
+            f'<div class="lux-focus-box">'
+            f'<div class="lux-focus-head">'
+            f'<span class="lux-focus-title">AI推奨 3連単 フォーカス</span>'
+            f'<span class="lux-focus-tag">3連単</span>'
             f'</div>'
-            f'<div class="wt-grid-row">'
-            f'<span class="wt-lbl">対抗 ○</span>'
-            f'<span class="wt-val" style="display:flex;align-items:center;gap:5px;">{taikou_html}</span>'
-            f'</div>'
-            f'<div class="wt-grid-row">'
-            f'<span class="wt-lbl">お宝カンペ</span>'
-            f'<span class="wt-val" style="color:#B45309;">{kanpe_txt}</span>'
+            f'{"".join(focus_rows_html)}'
             f'</div>'
             f'</div>',
             unsafe_allow_html=True,
@@ -2168,7 +2404,7 @@ elif active_mode == "scanner":
     else:
         s_start, s_end = 1, 12
 
-    with st.expander("📅 別の日付に変更する", expanded=False):
+    with st.expander("別の日付に変更する", expanded=False):
         new_s_date = st.date_input("開催日（変更するとその日の開催場に自動切替）", value=scan_date, key="scan_date")
         scan_date_str = new_s_date.strftime("%Y%m%d")
 
@@ -2510,7 +2746,7 @@ elif active_mode == "backtest":
     bt_place = render_place_selector(bt_picked_date, "bt_selected_place", "bt", "① 答え合わせする場")
     bt_date_str = bt_picked_date.strftime("%Y%m%d")
 
-    with st.expander("📅 別の日付に変更する", expanded=False):
+    with st.expander("別の日付に変更する", expanded=False):
         new_bt_date = st.date_input("開催日（変更するとその日の開催場に自動切替）", value=bt_picked_date, key="bt_date")
         bt_date_str = new_bt_date.strftime("%Y%m%d")
 
@@ -2692,12 +2928,12 @@ elif active_mode == "backtest":
 
             st.markdown(
                 '<div class="learn-box">'
-                '<div class="learn-title">🧠 自律学習ループ</div>'
+                '<div class="learn-title">自律学習ループ</div>'
                 '<div class="learn-text">この結果からAIが弱点を見つけて、イン・モーター・気象・体重の配点を自動で賢くします。</div>'
                 '</div>',
                 unsafe_allow_html=True,
             )
-            if st.button("🧠 この結果からAIを自律学習させる", use_container_width=True, key="btn_run_learn"):
+            if st.button("この結果からAIを自律学習させる", use_container_width=True, key="btn_run_learn"):
                 records = [r["raw_record"] for r in rows if r.get("raw_record")]
                 with st.spinner("最適な配点を計算中..."):
                     st.session_state["learn_preview"] = boat_ai.train_weights_from_races(records, ai_weights)
@@ -2774,7 +3010,7 @@ else:
     st.markdown(
         f'<div class="race-hero">'
         f'<div class="race-hero-top">'
-        f'<div class="race-hero-name">🧠 AI 脳みそステータス</div>'
+        f'<div class="race-hero-name">AI 脳みそステータス</div>'
         f'<div class="race-hero-date">更新: {ai_weights.get("last_updated") or "初期状態"}</div>'
         f'</div>'
         f'<div class="race-hero-sub">毎晩の自動ロボット＆答え合わせ学習で進化した、今のAIの配点バランスです。</div>'

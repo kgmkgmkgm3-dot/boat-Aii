@@ -2,8 +2,8 @@ name: BOAT AI 毎日自動学習ロボット
 
 on:
   schedule:
-    # 毎日 22:45 JST（UTC 13:45）に起動して全場・全レースを答え合わせ＆学習
-    - cron: "45 13 * * *"
+    # 毎日 23:15 JST（UTC 14:15）に起動して全場・全レースを答え合わせ＆学習
+    - cron: "15 14 * * *"
   workflow_dispatch:
 
 permissions:

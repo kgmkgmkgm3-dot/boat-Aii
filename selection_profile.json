@@ -1,0 +1,316 @@
+{
+  "version": 2,
+  "updated_at": "2027/01/02 23:56",
+  "trained_races": 101,
+  "global_top6_hit_rate": 28.7,
+  "global_non_torigami_rate": 27.7,
+  "global_top6_roi": 79.0,
+  "pattern_bonuses": {
+    "in_a1_bonus": 14.0,
+    "sashi2_bonus": 7.77,
+    "center3_balance": 4.0,
+    "motor_gap_bonus": 8.15,
+    "torigami_penalty": 18.0,
+    "f_risk_penalty": 14.0
+  },
+  "fav_odds_bands": {
+    "low": {
+      "label": "1番人気7倍未満",
+      "races": 30,
+      "hit_rate": 46.7,
+      "non_torigami_rate": 43.3,
+      "roi": 105.5,
+      "bonus": 6.55
+    },
+    "mid": {
+      "label": "1番人気7〜12倍",
+      "races": 45,
+      "hit_rate": 24.4,
+      "non_torigami_rate": 24.4,
+      "roi": 70.8,
+      "bonus": -1.65
+    },
+    "high": {
+      "label": "1番人気12倍以上",
+      "races": 26,
+      "hit_rate": 15.4,
+      "non_torigami_rate": 15.4,
+      "roi": 62.8,
+      "bonus": -4.71
+    }
+  },
+  "recent_7d": {
+    "races": 101,
+    "in_rate": 40.6,
+    "sashi2_rate": 17.8,
+    "makuri_rate": 31.7,
+    "venues": {
+      "三国": {
+        "races": 13,
+        "in_rate": 30.8,
+        "sashi2_rate": 53.8,
+        "makuri_rate": 15.4,
+        "recent_roi": 24.1,
+        "recent_bonus": -4.0,
+        "trend_tag": "直近2差し増"
+      },
+      "蒲郡": {
+        "races": 18,
+        "in_rate": 61.1,
+        "sashi2_rate": 5.6,
+        "makuri_rate": 33.3,
+        "recent_roi": 65.8,
+        "recent_bonus": 0.18,
+        "trend_tag": "直近まくり増"
+      },
+      "鳴門": {
+        "races": 8,
+        "in_rate": 50.0,
+        "sashi2_rate": 0.0,
+        "makuri_rate": 12.5,
+        "recent_roi": 109.2,
+        "recent_bonus": 3.65,
+        "trend_tag": ""
+      },
+      "児島": {
+        "races": 5,
+        "in_rate": 40.0,
+        "sashi2_rate": 20.0,
+        "makuri_rate": 40.0,
+        "recent_roi": 73.7,
+        "recent_bonus": 1.14,
+        "trend_tag": "直近まくり増"
+      },
+      "浜名湖": {
+        "races": 20,
+        "in_rate": 35.0,
+        "sashi2_rate": 20.0,
+        "makuri_rate": 25.0,
+        "recent_roi": 33.2,
+        "recent_bonus": -4.0,
+        "trend_tag": ""
+      },
+      "常滑": {
+        "races": 8,
+        "in_rate": 12.5,
+        "sashi2_rate": 37.5,
+        "makuri_rate": 25.0,
+        "recent_roi": 83.8,
+        "recent_bonus": 2.02,
+        "trend_tag": "直近2差し増"
+      },
+      "津": {
+        "races": 2,
+        "in_rate": 0.0,
+        "sashi2_rate": 50.0,
+        "makuri_rate": 50.0,
+        "recent_roi": 577.5,
+        "recent_bonus": 5.0,
+        "trend_tag": ""
+      },
+      "桐生": {
+        "races": 12,
+        "in_rate": 33.3,
+        "sashi2_rate": 8.3,
+        "makuri_rate": 50.0,
+        "recent_roi": 75.0,
+        "recent_bonus": -0.92,
+        "trend_tag": "直近まくり増"
+      },
+      "江戸川": {
+        "races": 12,
+        "in_rate": 50.0,
+        "sashi2_rate": 0.0,
+        "makuri_rate": 50.0,
+        "recent_roi": 141.1,
+        "recent_bonus": 4.37,
+        "trend_tag": "直近まくり増"
+      },
+      "丸亀": {
+        "races": 1,
+        "in_rate": 100.0,
+        "sashi2_rate": 0.0,
+        "makuri_rate": 0.0,
+        "recent_roi": 0.0,
+        "recent_bonus": -1.24,
+        "trend_tag": ""
+      },
+      "住之江": {
+        "races": 2,
+        "in_rate": 50.0,
+        "sashi2_rate": 0.0,
+        "makuri_rate": 50.0,
+        "recent_roi": 80.8,
+        "recent_bonus": 1.01,
+        "trend_tag": ""
+      }
+    }
+  },
+  "venues": {
+    "三国": {
+      "races": 13,
+      "top6_hit_rate": 15.4,
+      "non_torigami_rate": 15.4,
+      "top6_roi": 24.1,
+      "in_win_rate": 30.8,
+      "sashi2_rate": 53.8,
+      "venue_bonus": -7.09,
+      "first_half_races": 9,
+      "first_half_roi": 34.8,
+      "first_half_bonus": 1.67,
+      "second_half_races": 4,
+      "second_half_roi": 0.0,
+      "second_half_bonus": -1.67
+    },
+    "蒲郡": {
+      "races": 18,
+      "top6_hit_rate": 38.9,
+      "non_torigami_rate": 33.3,
+      "top6_roi": 65.8,
+      "in_win_rate": 61.1,
+      "sashi2_rate": 5.6,
+      "venue_bonus": 0.34,
+      "first_half_races": 12,
+      "first_half_roi": 44.7,
+      "first_half_bonus": -3.36,
+      "second_half_races": 6,
+      "second_half_roi": 108.1,
+      "second_half_bonus": 3.36
+    },
+    "鳴門": {
+      "races": 8,
+      "top6_hit_rate": 37.5,
+      "non_torigami_rate": 37.5,
+      "top6_roi": 109.2,
+      "in_win_rate": 50.0,
+      "sashi2_rate": 0.0,
+      "venue_bonus": 2.81,
+      "first_half_races": 7,
+      "first_half_roi": 124.8,
+      "first_half_bonus": 1.35,
+      "second_half_races": 1,
+      "second_half_roi": 0.0,
+      "second_half_bonus": -1.35
+    },
+    "児島": {
+      "races": 5,
+      "top6_hit_rate": 40.0,
+      "non_torigami_rate": 40.0,
+      "top6_roi": 73.7,
+      "in_win_rate": 40.0,
+      "sashi2_rate": 20.0,
+      "venue_bonus": 0.91,
+      "first_half_races": 5,
+      "first_half_roi": 73.7,
+      "first_half_bonus": 0.0,
+      "second_half_races": 0,
+      "second_half_roi": 0.0,
+      "second_half_bonus": 0.0
+    },
+    "浜名湖": {
+      "races": 20,
+      "top6_hit_rate": 20.0,
+      "non_torigami_rate": 20.0,
+      "top6_roi": 33.2,
+      "in_win_rate": 35.0,
+      "sashi2_rate": 20.0,
+      "venue_bonus": -8.0,
+      "first_half_races": 12,
+      "first_half_roi": 38.1,
+      "first_half_bonus": 1.39,
+      "second_half_races": 8,
+      "second_half_roi": 25.8,
+      "second_half_bonus": -1.39
+    },
+    "常滑": {
+      "races": 8,
+      "top6_hit_rate": 37.5,
+      "non_torigami_rate": 37.5,
+      "top6_roi": 83.8,
+      "in_win_rate": 12.5,
+      "sashi2_rate": 37.5,
+      "venue_bonus": 1.59,
+      "first_half_races": 6,
+      "first_half_roi": 75.3,
+      "first_half_bonus": -0.76,
+      "second_half_races": 2,
+      "second_half_roi": 109.2,
+      "second_half_bonus": 0.76
+    },
+    "津": {
+      "races": 2,
+      "top6_hit_rate": 50.0,
+      "non_torigami_rate": 50.0,
+      "top6_roi": 577.5,
+      "in_win_rate": 0.0,
+      "sashi2_rate": 50.0,
+      "venue_bonus": 6.76,
+      "first_half_races": 2,
+      "first_half_roi": 577.5,
+      "first_half_bonus": 0.0,
+      "second_half_races": 0,
+      "second_half_roi": 0.0,
+      "second_half_bonus": 0.0
+    },
+    "桐生": {
+      "races": 12,
+      "top6_hit_rate": 25.0,
+      "non_torigami_rate": 25.0,
+      "top6_roi": 75.0,
+      "in_win_rate": 33.3,
+      "sashi2_rate": 8.3,
+      "venue_bonus": -0.86,
+      "first_half_races": 6,
+      "first_half_roi": 150.0,
+      "first_half_bonus": 5.5,
+      "second_half_races": 6,
+      "second_half_roi": 0.0,
+      "second_half_bonus": -5.0
+    },
+    "江戸川": {
+      "races": 12,
+      "top6_hit_rate": 25.0,
+      "non_torigami_rate": 25.0,
+      "top6_roi": 141.1,
+      "in_win_rate": 50.0,
+      "sashi2_rate": 0.0,
+      "venue_bonus": 3.9,
+      "first_half_races": 6,
+      "first_half_roi": 0.0,
+      "first_half_bonus": -5.0,
+      "second_half_races": 6,
+      "second_half_roi": 282.2,
+      "second_half_bonus": 6.0
+    },
+    "丸亀": {
+      "races": 1,
+      "top6_hit_rate": 0.0,
+      "non_torigami_rate": 0.0,
+      "top6_roi": 0.0,
+      "in_win_rate": 100.0,
+      "sashi2_rate": 0.0,
+      "venue_bonus": -0.96,
+      "first_half_races": 1,
+      "first_half_roi": 0.0,
+      "first_half_bonus": 0.0,
+      "second_half_races": 0,
+      "second_half_roi": 0.0,
+      "second_half_bonus": 0.0
+    },
+    "住之江": {
+      "races": 2,
+      "top6_hit_rate": 50.0,
+      "non_torigami_rate": 50.0,
+      "top6_roi": 80.8,
+      "in_win_rate": 50.0,
+      "sashi2_rate": 0.0,
+      "venue_bonus": 0.8,
+      "first_half_races": 2,
+      "first_half_roi": 80.8,
+      "first_half_bonus": 0.0,
+      "second_half_races": 0,
+      "second_half_roi": 0.0,
+      "second_half_bonus": 0.0
+    }
+  }
+}

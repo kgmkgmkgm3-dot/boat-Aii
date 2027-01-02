@@ -40,6 +40,8 @@ if "scan_selected_place" not in st.session_state:
     st.session_state["scan_selected_place"] = "大村"
 if "bt_selected_place" not in st.session_state:
     st.session_state["bt_selected_place"] = "大村"
+if "top10_selected_place" not in st.session_state:
+    st.session_state["top10_selected_place"] = "大村"
 if "race_no" not in st.session_state:
     st.session_state["race_no"] = 1
 if "budget_yen" not in st.session_state:
@@ -846,6 +848,8 @@ def get_shared_cache() -> dict:
     return {
         "predict": {},       # race_key -> res_dict
         "scan": {},          # f"{date_str}_{place}" -> sr_dict
+        "top10_all": {},     # date_str -> top10_dict
+        "top10_venue": {},   # f"{date_str}_{place}" -> venue_top5_dict
         "backtest": {},      # f"{date_str}_{place}" -> bt_dict
         "bt_race": {},       # f"{date_str}_{place}_{rno}" -> finished ev_res
         "note_pack": {},     # f"{date_str}_{place}" -> np_res
@@ -939,7 +943,8 @@ def render_place_selector(date_obj: datetime.date, state_key: str, prefix: str, 
             st.session_state["selected_place"] = picked
             st.session_state["scan_selected_place"] = picked
             st.session_state["bt_selected_place"] = picked
-            for p_other in ("pred", "scan", "bt"):
+            st.session_state["top10_selected_place"] = picked
+            for p_other in ("pred", "scan", "bt", "top10"):
                 if p_other != prefix:
                     st.session_state.pop(f"chips_{p_other}_{date_str}", None)
         else:
@@ -1255,6 +1260,323 @@ def _scan_one_race_worker(scan_date_str: str, jcd: str, scan_place: str, rno: in
     }
 
 
+class ProgressTracker:
+    """読み込み進捗をリアルタイム％＋プログレスバーで見える化する共通ヘルパー"""
+
+    def __init__(self, initial_label: str = "読み込みを準備中..."):
+        self._fallback_text = None
+        try:
+            self._bar = st.progress(0, text=f"⏳ 0%｜{initial_label}")
+            self._supports_text = True
+        except TypeError:
+            self._supports_text = False
+            self._fallback_text = st.empty()
+            self._fallback_text.info(f"⏳ 0%｜{initial_label}")
+            self._bar = st.progress(0.0)
+
+    def update(self, pct: int, label: str):
+        p = max(0, min(100, int(round(pct))))
+        msg = f"⏳ {p}%｜{label}"
+        if self._supports_text:
+            self._bar.progress(p, text=msg)
+        else:
+            if self._fallback_text is not None:
+                self._fallback_text.info(msg)
+            self._bar.progress(p / 100.0)
+
+    def done(self, label: str = "読み込み完了！"):
+        msg = f"✅ 100%｜{label}"
+        if self._supports_text:
+            self._bar.progress(100, text=msg)
+        else:
+            if self._fallback_text is not None:
+                self._fallback_text.success(msg)
+            self._bar.progress(1.0)
+        time.sleep(0.15)
+        self.clear()
+
+    def clear(self):
+        try:
+            self._bar.empty()
+        except Exception:
+            pass
+        if self._fallback_text is not None:
+            try:
+                self._fallback_text.empty()
+            except Exception:
+                pass
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def load_selection_profile_cached(weights_sig: str = "") -> dict:
+    """毎日学習される selection_profile.json を0秒読込（未作成なら履歴から自動構築）"""
+    prof = boat_ai.load_selection_profile()
+    if prof.get("trained_races", 0) > 0:
+        return prof
+    if os.path.exists("race_history.json"):
+        try:
+            import auto_trainer
+            with open("race_history.json", "r", encoding="utf-8") as f:
+                hist = json.load(f)
+            if isinstance(hist, list) and hist:
+                w = boat_ai.load_weights()
+                return auto_trainer.build_selection_profile(hist, w)
+        except Exception:
+            pass
+    return prof
+
+
+def _build_selection_item(
+    date_str: str,
+    place: str,
+    rno: int,
+    data: dict,
+    odds_map: dict,
+    weights: dict,
+    sel_profile: dict,
+    orig_data: dict = None,
+) -> dict:
+    """1レース分の予想・危険センサー・厳選スコアをまとめて生成"""
+    orig_data = orig_data or {}
+    ranked, trifecta_probs, notes = boat_ai.score_boats(
+        data, [], weights=weights, orig_exhibit=orig_data
+    )
+    distortion = boat_ai.analyze_market_distortion(trifecta_probs, odds_map)
+    top_prob = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)[:6]
+    ev_list = distortion["ev_picks"]
+    danger = evaluate_danger_sensor(data, ranked, ev_list, odds_map)
+    conf = compute_confidence(ranked, ev_list, odds_map, danger)
+    sel = boat_ai.score_race_for_selection(
+        data, ranked, trifecta_probs, odds_map=odds_map, danger=danger, selection_profile=sel_profile
+    )
+    r_key = f"{date_str}_{place}_{rno}"
+    odds_move = analyze_odds_movement(r_key, odds_map) if odds_map else {
+        "has_prev": False, "prev_time": "", "curr_time": "", "drops": [], "rises": [], "diff_map": {}
+    }
+    return {
+        "place": place, "race": rno, "date_str": date_str, "data": data,
+        "ranked": ranked, "notes": notes, "top_prob": top_prob, "ev_list": ev_list,
+        "distortion": distortion, "danger": danger, "conf": conf, "odds_map": odds_map,
+        "odds_move": odds_move, "orig_exhibit": orig_data,
+        "max_ev": max((x[3] for x in ev_list), default=0.0),
+        "sel": sel,
+    }
+
+
+def run_top10_all_scan(
+    date_str: str,
+    active_places: list,
+    weights: dict,
+    sel_profile: dict,
+    check_live_odds: bool = True,
+) -> dict:
+    """全開催場を横断スキャンして『今日の厳選TOP10』を自動選別（リアルタイム％表示つき）"""
+    t0 = time.time()
+    pt = ProgressTracker(f"全{len(active_places)}場の出走表を読み込み中...")
+    sc = get_shared_cache()
+    bust_val = sc["bust_counter"]
+    orig_store = st.session_state["orig_exhibit_store"]
+
+    # Step 1 (0% -> 55%): 全開催場の出走表を取得＆一次スコア計算
+    prelim = []
+    total_places = max(len(active_places), 1)
+    dcache = boat_ai.load_daily_cache_file()
+    has_today_cache = (dcache.get("date") == date_str)
+
+    def _fetch_place_racelists(p_name: str):
+        jcd_p = boat_ai.PLACES[p_name]
+        out_rows = []
+        for rno in range(1, 13):
+            try:
+                d = copy.deepcopy(cached_parse_racelist(date_str, jcd_p, rno))
+                d["place"] = p_name
+                out_rows.append((rno, d))
+            except Exception:
+                continue
+        return p_name, out_rows
+
+    done_p = 0
+    # 朝キャッシュがある日は爆速、ない日も3並列で安定取得
+    workers = 4 if has_today_cache else 3
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = {ex.submit(_fetch_place_racelists, p): p for p in active_places}
+        for fut in as_completed(futs):
+            done_p += 1
+            p_name = futs[fut]
+            pct = int(5 + 50 * (done_p / total_places))
+            pt.update(pct, f"全場スキャン中：{p_name}（{done_p}/{total_places}場）")
+            try:
+                _, rows = fut.result()
+                for rno, d in rows:
+                    r_key = f"{date_str}_{p_name}_{rno}"
+                    saved_orig = orig_store.get(r_key, {})
+                    item = _build_selection_item(
+                        date_str, p_name, rno, d, {}, weights, sel_profile, saved_orig
+                    )
+                    prelim.append(item)
+            except Exception:
+                pass
+
+    # 一次候補を厳選スコア順にソート（見送り候補は後ろへ）
+    prelim.sort(key=lambda x: (1 if x["sel"]["is_qualified"] else 0, x["sel"]["selection_score"]), reverse=True)
+
+    # Step 2 (55% -> 95%): 上位候補に直前情報＋最新オッズを反映してガミり最終判定
+    final_items = []
+    if check_live_odds and prelim:
+        # 上位16レースをライブ確認（赤信号やガミり地雷を落としてもTOP10が残るように余裕を持つ）
+        refine_targets = [it for it in prelim if it["sel"]["selection_score"] >= 48.0][:16]
+        total_ref = max(len(refine_targets), 1)
+        done_ref = 0
+
+        def _refine_one(it_obj: dict):
+            p_n = it_obj["place"]
+            r_n = it_obj["race"]
+            jcd_r = boat_ai.PLACES[p_n]
+            d_live = copy.deepcopy(it_obj["data"])
+            try:
+                bef = cached_parse_beforeinfo(date_str, jcd_r, r_n, bust=bust_val)
+                d_live["weather"] = bef["weather"]
+                d_live["beforeinfo_updated"] = bef["updated"]
+                for b in d_live["boats"]:
+                    num = b["boat"]
+                    if num in bef["exhibit"]:
+                        b.update(bef["exhibit"][num])
+                    if num in bef["start_display"]:
+                        b.update(bef["start_display"][num])
+            except Exception:
+                d_live["beforeinfo_updated"] = False
+            o_live = cached_fetch_trifecta_odds(date_str, jcd_r, r_n, bust=bust_val)
+            return _build_selection_item(
+                date_str, p_n, r_n, d_live, o_live, weights, sel_profile, it_obj.get("orig_exhibit", {})
+            )
+
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            futs = {ex.submit(_refine_one, it): it for it in refine_targets}
+            for fut in as_completed(futs):
+                done_ref += 1
+                it_orig = futs[fut]
+                pct = int(55 + 40 * (done_ref / total_ref))
+                pt.update(pct, f"オッズ＆ガミり最終判定：{it_orig['place']} {it_orig['race']}R（{done_ref}/{total_ref}）")
+                try:
+                    final_items.append(fut.result())
+                except Exception:
+                    final_items.append(it_orig)
+    else:
+        final_items = prelim[:20]
+
+    qualified = [it for it in final_items if it["sel"]["is_qualified"]]
+    qualified.sort(key=lambda x: x["sel"]["selection_score"], reverse=True)
+    top10 = qualified[:10]
+
+    if top10:
+        _register_scan_items_to_predict_cache(top10)
+
+    pt.done(f"厳選TOP10 選別完了（対象{len(prelim)}R → 厳選{len(top10)}R）")
+    return {
+        "date_str": date_str,
+        "scanned_races": len(prelim),
+        "scanned_places": len(active_places),
+        "qualified_count": len(qualified),
+        "items": top10,
+        "live_odds_checked": check_live_odds,
+        "elapsed": round(time.time() - t0, 1),
+        "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
+    }
+
+
+def run_venue_top5_scan(
+    date_str: str,
+    place: str,
+    weights: dict,
+    sel_profile: dict,
+    force_refresh: bool = False,
+) -> dict:
+    """1会場の全12Rを精査し、厳選基準を満たすレースだけ最大5R抽出（無理な数合わせなし・％表示つき）"""
+    t0 = time.time()
+    jcd = boat_ai.PLACES[place]
+    sc = get_shared_cache()
+    if force_refresh:
+        sc["bust_counter"] += 1
+    bust_val = sc["bust_counter"]
+    orig_store = st.session_state["orig_exhibit_store"]
+
+    pt = ProgressTracker(f"{place} の出走表（1R〜12R）を取得中...")
+    base_map = {}
+
+    def _get_base(rno):
+        d = copy.deepcopy(cached_parse_racelist(date_str, jcd, rno))
+        d["place"] = place
+        return rno, d
+
+    done_b = 0
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        futs = {ex.submit(_get_base, r): r for r in range(1, 13)}
+        for fut in as_completed(futs):
+            done_b += 1
+            pt.update(int(5 + 25 * (done_b / 12)), f"{place} 出走表を取得中… ({done_b}/12R)")
+            try:
+                rno, d = fut.result()
+                base_map[rno] = d
+            except Exception:
+                pass
+
+    all_items = []
+    done_r = 0
+    total_r = max(len(base_map), 1)
+
+    def _eval_one(rno, d_base):
+        d_live = copy.deepcopy(d_base)
+        try:
+            bef = cached_parse_beforeinfo(date_str, jcd, rno, bust=bust_val)
+            d_live["weather"] = bef["weather"]
+            d_live["beforeinfo_updated"] = bef["updated"]
+            for b in d_live["boats"]:
+                num = b["boat"]
+                if num in bef["exhibit"]:
+                    b.update(bef["exhibit"][num])
+                if num in bef["start_display"]:
+                    b.update(bef["start_display"][num])
+        except Exception:
+            d_live["beforeinfo_updated"] = False
+        o_live = cached_fetch_trifecta_odds(date_str, jcd, rno, bust=bust_val)
+        r_key = f"{date_str}_{place}_{rno}"
+        saved_orig = orig_store.get(r_key, {})
+        return _build_selection_item(date_str, place, rno, d_live, o_live, weights, sel_profile, saved_orig)
+
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        futs = {ex.submit(_eval_one, rno, base_map[rno]): rno for rno in sorted(base_map.keys())}
+        for fut in as_completed(futs):
+            done_r += 1
+            pct = int(30 + 65 * (done_r / total_r))
+            pt.update(pct, f"{place} 厳選判定中… ({done_r}/{total_r}R)")
+            try:
+                all_items.append(fut.result())
+            except Exception:
+                pass
+
+    qualified = [it for it in all_items if it["sel"]["is_qualified"]]
+    qualified.sort(key=lambda x: x["sel"]["selection_score"], reverse=True)
+    # 最大5レース（基準未満は無理に数合わせしない！）
+    picked = qualified[:5]
+    skipped = [it for it in all_items if not it["sel"]["is_qualified"]]
+    skipped.sort(key=lambda x: x["race"])
+
+    if all_items:
+        _register_scan_items_to_predict_cache(all_items)
+
+    pt.done(f"{place} の厳選完了（{len(picked)}R 選出）")
+    return {
+        "date_str": date_str,
+        "place": place,
+        "total_scanned": len(all_items),
+        "qualified_total": len(qualified),
+        "items": picked,
+        "skipped": skipped,
+        "elapsed": round(time.time() - t0, 1),
+        "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
+    }
+
+
 def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weights: dict, force_refresh: bool = False) -> tuple:
     jcd = boat_ai.PLACES[scan_place]
     t0 = time.time()
@@ -1262,10 +1584,8 @@ def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weig
     if force_refresh:
         sc["bust_counter"] += 1
     bust_val = sc["bust_counter"]
-    prog = st.progress(0.0)
-    status = st.empty()
+    pt = ProgressTracker(f"{scan_place} の出走表（土台）を準備中...")
 
-    status.info(f"⚡ {scan_place} の出走表（土台）を準備中...")
     base_map = {}
     cache_hits = 0
 
@@ -1274,9 +1594,13 @@ def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weig
         d = cached_parse_racelist(scan_date_str, jcd, rno)
         return rno, d, was_daily
 
+    done_b = 0
+    tot_t = max(len(target_rs), 1)
     with ThreadPoolExecutor(max_workers=2) as ex:
         futs = {ex.submit(_get_base, rno): rno for rno in target_rs}
         for f in as_completed(futs):
+            done_b += 1
+            pt.update(int(5 + 20 * (done_b / tot_t)), f"{scan_place} の出走表を取得中… ({done_b}/{tot_t})")
             try:
                 rno, d, was_daily = f.result()
                 base_map[rno] = d
@@ -1288,13 +1612,13 @@ def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weig
     missing_base = [r for r in target_rs if r not in base_map]
     for rno in missing_base:
         try:
-            status.info(f"🔁 {scan_place} {rno}R の出走表を再取得中...")
+            pt.update(25, f"{scan_place} {rno}R の出走表を再取得中...")
             base_map[rno] = cached_parse_racelist(scan_date_str, jcd, rno)
             time.sleep(0.4)
         except Exception:
             pass
 
-    prog.progress(0.25)
+    pt.update(28, f"{scan_place} の最新オッズ＆展示をチェック開始...")
 
     found_map = {}
     done_cnt = 0
@@ -1314,7 +1638,8 @@ def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weig
 
         for fut in as_completed(fut_map):
             done_cnt += 1
-            status.info(f"⚡ {scan_place} の最新オッズ＆展示をチェック中… ({done_cnt}/{total_cnt})")
+            pct = int(28 + 64 * (done_cnt / total_cnt))
+            pt.update(pct, f"{scan_place} の最新オッズ＆展示をチェック中… ({done_cnt}/{total_cnt})")
             try:
                 item = fut.result()
                 r_key = f"{scan_date_str}_{scan_place}_{item['race']}"
@@ -1322,12 +1647,11 @@ def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weig
                 found_map[item["race"]] = item
             except Exception:
                 pass
-            prog.progress(0.25 + 0.65 * (done_cnt / total_cnt))
 
     missing_scan = [r for r in sorted(base_map.keys()) if r not in found_map]
     for rno in missing_scan:
         try:
-            status.info(f"🔁 取りこぼし回収中：{scan_place} {rno}R...")
+            pt.update(95, f"取りこぼし回収中：{scan_place} {rno}R...")
             r_key = f"{scan_date_str}_{scan_place}_{rno}"
             saved_orig = orig_store.get(r_key, {})
             item = _scan_one_race_worker(
@@ -1339,9 +1663,7 @@ def run_balanced_scan(scan_date_str: str, scan_place: str, target_rs: list, weig
         except Exception:
             pass
 
-    prog.progress(1.0)
-    prog.empty()
-    status.empty()
+    pt.done(f"{scan_place} スキャン完了！")
 
     found_items = list(found_map.values())
     found_items.sort(key=lambda x: x["treasure_score"], reverse=True)
@@ -1436,49 +1758,59 @@ def render_lux_ranking_hero(ai_weights: dict, max_rows: int = 4):
             unsafe_allow_html=True,
         )
         if st.button("直近の開催日から全場ランキングを今すぐ集計する", type="primary", use_container_width=True, key="btn_fetch_live_ranking"):
-            with st.spinner("直近開催日の終了レース（本物データ）を集計中..."):
-                try:
-                    import auto_trainer
-                    from concurrent.futures import ThreadPoolExecutor, as_completed
-                    now_j = datetime.datetime.now(JST)
-                    collected = []
-                    used_date = None
-                    for days_back in (1, 2, 3, 0):
-                        d_str = (now_j - datetime.timedelta(days=days_back)).strftime("%Y%m%d")
-                        places = auto_trainer.fetch_active_places(d_str)
-                        if not places:
-                            continue
-                        target_places = places[:6]
-                        got_day = []
-                        with ThreadPoolExecutor(max_workers=3) as ex:
-                            futs = {
-                                ex.submit(auto_trainer._collect_venue_races, d_str, p, set(), ai_weights): p
-                                for p in target_places
-                            }
-                            for fut in as_completed(futs):
-                                try:
-                                    recs = fut.result()
-                                    if recs:
-                                        got_day.extend(recs)
-                                except Exception:
-                                    pass
-                        if got_day:
-                            collected = got_day
-                            used_date = d_str
-                            break
-                    if collected:
-                        live_ranking = auto_trainer.build_venue_ranking(collected, ai_weights)
-                        get_shared_cache()["live_venue_ranking"] = live_ranking
-                        try:
-                            auto_trainer.save_venue_ranking(live_ranking, "venue_ranking.json")
-                        except Exception:
-                            pass
-                        st.success(f"{used_date[4:6]}/{used_date[6:]} の実データ（{len(collected)}R）から全場ランキングを集計しました！")
-                        st.rerun()
-                    else:
-                        st.info("現在は公式サイトのメンテナンス時間帯または終了レース未公開のため取得できませんでした。朝以降にもう一度お試しください。")
-                except Exception as e:
-                    st.error(f"集計エラー：{e}")
+            pt_rank = ProgressTracker("直近開催日のレース場を確認中...")
+            try:
+                import auto_trainer
+                from concurrent.futures import ThreadPoolExecutor, as_completed
+                now_j = datetime.datetime.now(JST)
+                collected = []
+                used_date = None
+                for days_back in (1, 2, 3, 0):
+                    d_str = (now_j - datetime.timedelta(days=days_back)).strftime("%Y%m%d")
+                    pt_rank.update(10, f"{d_str[4:6]}/{d_str[6:]} の開催場を確認中...")
+                    places = auto_trainer.fetch_active_places(d_str)
+                    if not places:
+                        continue
+                    target_places = places[:6]
+                    got_day = []
+                    done_vp = 0
+                    tot_vp = max(len(target_places), 1)
+                    with ThreadPoolExecutor(max_workers=3) as ex:
+                        futs = {
+                            ex.submit(auto_trainer._collect_venue_races, d_str, p, set(), ai_weights): p
+                            for p in target_places
+                        }
+                        for fut in as_completed(futs):
+                            done_vp += 1
+                            p_nm = futs[fut]
+                            pt_rank.update(int(15 + 75 * (done_vp / tot_vp)), f"結果を集計中：{p_nm}（{done_vp}/{tot_vp}場）")
+                            try:
+                                recs = fut.result()
+                                if recs:
+                                    got_day.extend(recs)
+                            except Exception:
+                                pass
+                    if got_day:
+                        collected = got_day
+                        used_date = d_str
+                        break
+                if collected:
+                    pt_rank.update(95, "ランキング表を作成中...")
+                    live_ranking = auto_trainer.build_venue_ranking(collected, ai_weights)
+                    get_shared_cache()["live_venue_ranking"] = live_ranking
+                    try:
+                        auto_trainer.save_venue_ranking(live_ranking, "venue_ranking.json")
+                    except Exception:
+                        pass
+                    pt_rank.done("全場ランキング集計完了！")
+                    st.success(f"{used_date[4:6]}/{used_date[6:]} の実データ（{len(collected)}R）から全場ランキングを集計しました！")
+                    st.rerun()
+                else:
+                    pt_rank.clear()
+                    st.info("現在は公式サイトのメンテナンス時間帯または終了レース未公開のため取得できませんでした。朝以降にもう一度お試しください。")
+            except Exception as e:
+                pt_rank.clear()
+                st.error(f"集計エラー：{e}")
         return
 
     latest_d = dates[0]
@@ -1633,6 +1965,7 @@ def render_venue_ranking_panel(ai_weights: dict):
 
 MODE_TO_LABEL = {
     "predict": "レース予想",
+    "top10": "厳選TOP10",
     "scanner": "お宝探し",
     "backtest": "答え合わせ",
     "brain": "AI脳みそ",
@@ -1726,45 +2059,50 @@ if active_mode == "predict":
             sc["bust_counter"] += 1
         bust_val = sc["bust_counter"]
 
-        with st.spinner(f"{place} {race}R の出走表・水質・体重・オッズを取得中..."):
+        pt = ProgressTracker(f"{place} {race}R の出走表を取得中...")
+        try:
+            pt.update(12, f"{place} {race}R の出走表を取得中...")
+            data = copy.deepcopy(cached_parse_racelist(date_str, jcd, race))
+            data["place"] = place
+        except Exception as e:
+            pt.clear()
+            st.error(f"出走表を取得できませんでした（開催日や場を確認してください）：{e}")
+            st.stop()
+
+        pt.update(34, f"{place} {race}R の直前展示・気象データを取得中...")
+        max_attempts = 4 if use_retry else 1
+        before = None
+        wait_box = st.empty()
+        for attempt in range(1, max_attempts + 1):
             try:
-                data = copy.deepcopy(cached_parse_racelist(date_str, jcd, race))
-                data["place"] = place
-            except Exception as e:
-                st.error(f"出走表を取得できませんでした（開催日や場を確認してください）：{e}")
-                st.stop()
+                if attempt > 1:
+                    sc["bust_counter"] += 1
+                    bust_val = sc["bust_counter"]
+                before = cached_parse_beforeinfo(date_str, jcd, race, bust=bust_val)
+                if before["updated"]:
+                    break
+                if attempt < max_attempts:
+                    wait_box.info(f"直前情報未更新（{attempt}/{max_attempts}回目）… 2分後に再確認します")
+                    time.sleep(120)
+            except Exception:
+                if attempt < max_attempts:
+                    time.sleep(120)
+        wait_box.empty()
 
-            max_attempts = 4 if use_retry else 1
-            before = None
-            wait_box = st.empty()
-            for attempt in range(1, max_attempts + 1):
-                try:
-                    if attempt > 1:
-                        sc["bust_counter"] += 1
-                        bust_val = sc["bust_counter"]
-                    before = cached_parse_beforeinfo(date_str, jcd, race, bust=bust_val)
-                    if before["updated"]:
-                        break
-                    if attempt < max_attempts:
-                        wait_box.info(f"直前情報未更新（{attempt}/{max_attempts}回目）… 2分後に再確認します")
-                        time.sleep(120)
-                except Exception:
-                    if attempt < max_attempts:
-                        time.sleep(120)
-            wait_box.empty()
+        if before:
+            data["weather"] = before["weather"]
+            data["beforeinfo_updated"] = before["updated"]
+            for b in data["boats"]:
+                num = b["boat"]
+                if num in before["exhibit"]:
+                    b.update(before["exhibit"][num])
+                if num in before["start_display"]:
+                    b.update(before["start_display"][num])
 
-            if before:
-                data["weather"] = before["weather"]
-                data["beforeinfo_updated"] = before["updated"]
-                for b in data["boats"]:
-                    num = b["boat"]
-                    if num in before["exhibit"]:
-                        b.update(before["exhibit"][num])
-                    if num in before["start_display"]:
-                        b.update(before["start_display"][num])
+        pt.update(58, f"{place} {race}R の最新3連単オッズを取得中...")
+        odds_map = cached_fetch_trifecta_odds(date_str, jcd, race, bust=bust_val)
 
-            odds_map = cached_fetch_trifecta_odds(date_str, jcd, race, bust=bust_val)
-
+        pt.update(76, "AIスコア・期待値・危険センサーを計算中...")
         ranked, trifecta_probs, notes = boat_ai.score_boats(
             data, boaters_labels, weights=ai_weights, orig_exhibit=saved_orig
         )
@@ -1776,11 +2114,12 @@ if active_mode == "predict":
 
         ai_report = ""
         if use_ai:
-            with st.spinner("Gemini AI が水質・体重・壁の厚さ・展開を推理中..."):
-                prompt = gemini_analyst.build_prompt(
-                    data, ranked, notes, top_prob, ev_list, odds_map, boaters_labels, distortion, ai_weights, saved_orig
-                )
-                ai_report = gemini_analyst.ask_gemini(prompt)
+            pt.update(88, "Gemini AI が水質・体重・壁の厚さ・展開を推理中...")
+            prompt = gemini_analyst.build_prompt(
+                data, ranked, notes, top_prob, ev_list, odds_map, boaters_labels, distortion, ai_weights, saved_orig
+            )
+            ai_report = gemini_analyst.ask_gemini(prompt)
+        pt.done(f"{place} {race}R の予想が完了しました！")
 
         new_res = {
             "place": place, "race": race, "date_str": date_str, "data": data,
@@ -1906,43 +2245,61 @@ if active_mode == "predict":
         else:
             if st.button(f"{place} の本日AI推奨レースを自動ピックアップ（本物データ）", use_container_width=True, key="btn_pick_featured_race"):
                 jcd_f = boat_ai.PLACES[place]
-                with st.spinner(f"{place} の本日レースから本物の期待値TOPレースを探しています..."):
-                    best_feat = None
-                    best_score = -1.0
-                    for r_try in range(1, 13):
+                pt_f = ProgressTracker(f"{place} の本日レースから期待値TOPを検索中...")
+                best_feat = None
+                best_score = -1.0
+                bust_f = get_shared_cache()["bust_counter"]
+                sel_prof_f = load_selection_profile_cached(f"{ai_weights.get('trained_races', 0)}")
+                for r_try in range(1, 13):
+                    pt_f.update(int(5 + 90 * (r_try / 12)), f"{place} {r_try}R を解析中… ({r_try}/12R)")
+                    try:
+                        d_try = copy.deepcopy(cached_parse_racelist(date_str, jcd_f, r_try))
+                        d_try["place"] = place
                         try:
-                            d_try = copy.deepcopy(cached_parse_racelist(date_str, jcd_f, r_try))
-                            d_try["place"] = place
-                            b_try = cached_parse_beforeinfo(date_str, jcd_f, r_try, bust=get_shared_cache()["bust_counter"])
-                            d_try = boat_ai.merge_beforeinfo(d_try, b_try)
-                            o_try = cached_fetch_trifecta_odds(date_str, jcd_f, r_try, bust=get_shared_cache()["bust_counter"])
-                            rk_try, nt_try = boat_ai.score_race(d_try, weights=ai_weights)
-                            ev_try = boat_ai.find_value_bets(rk_try, o_try, min_ev=1.10, min_prob=0.012, top_n=8)
-                            dg_try = evaluate_danger_sensor(d_try, rk_try, ev_try, o_try)
-                            sc_val = (ev_try[0]["ev"] * 100.0 if ev_try else rk_try[0]["win_prob"] * 50.0) - (40.0 if dg_try["level"] == "RED" else 0.0)
-                            if sc_val > best_score:
-                                best_score = sc_val
-                                best_feat = {
-                                    "date_str": date_str, "place": place, "race": r_try,
-                                    "data": d_try, "ranked": rk_try, "notes": nt_try,
-                                    "top_prob": rk_try[0]["win_prob"] if rk_try else 0.0,
-                                    "ev_list": ev_try, "odds_map": o_try,
-                                    "distortion": analyze_odds_distortion(rk_try, o_try),
-                                    "danger": dg_try,
-                                    "odds_move": {"has_prev": False, "drops": [], "rises": [], "diff_map": {}},
-                                    "orig_exhibit": {}, "use_ai": False, "ai_report": "",
-                                    "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
-                                }
-                            if ev_try and dg_try["level"] != "RED" and rk_try[0]["win_prob"] >= 0.45:
-                                break
+                            b_try = cached_parse_beforeinfo(date_str, jcd_f, r_try, bust=bust_f)
+                            d_try["weather"] = b_try["weather"]
+                            d_try["beforeinfo_updated"] = b_try["updated"]
+                            for b in d_try["boats"]:
+                                num = b["boat"]
+                                if num in b_try["exhibit"]:
+                                    b.update(b_try["exhibit"][num])
+                                if num in b_try["start_display"]:
+                                    b.update(b_try["start_display"][num])
                         except Exception:
-                            continue
-                    if best_feat:
-                        get_shared_cache()["featured_race"] = best_feat
-                        _save_predict_cache(f"{date_str}_{place}_{best_feat['race']}", best_feat)
-                        st.rerun()
-                    else:
-                        st.info(f"{date_str[4:6]}/{date_str[6:]} の {place} は開催データ公開前（または非開催）のため取得できませんでした。")
+                            d_try["beforeinfo_updated"] = False
+                        o_try = cached_fetch_trifecta_odds(date_str, jcd_f, r_try, bust=bust_f)
+                        rk_try, tri_try, nt_try = boat_ai.score_boats(d_try, [], weights=ai_weights)
+                        dist_try = boat_ai.analyze_market_distortion(tri_try, o_try)
+                        top_p_try = sorted(tri_try.items(), key=lambda x: x[1], reverse=True)[:6]
+                        ev_try = dist_try["ev_picks"]
+                        dg_try = evaluate_danger_sensor(d_try, rk_try, ev_try, o_try)
+                        sel_try = boat_ai.score_race_for_selection(d_try, rk_try, tri_try, o_try, dg_try, sel_prof_f)
+                        sc_val = sel_try["selection_score"] + (15.0 if sel_try["is_qualified"] else -30.0)
+                        if sc_val > best_score:
+                            best_score = sc_val
+                            best_feat = {
+                                "date_str": date_str, "place": place, "race": r_try,
+                                "data": d_try, "ranked": rk_try, "notes": nt_try,
+                                "top_prob": top_p_try,
+                                "ev_list": ev_try, "odds_map": o_try,
+                                "distortion": dist_try,
+                                "danger": dg_try,
+                                "odds_move": {"has_prev": False, "drops": [], "rises": [], "diff_map": {}},
+                                "orig_exhibit": {}, "boaters": [], "use_ai": False, "ai_report": "",
+                                "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
+                            }
+                        if sel_try["is_qualified"] and sel_try["selection_score"] >= 78.0:
+                            break
+                    except Exception:
+                        continue
+                if best_feat:
+                    pt_f.done(f"{place} {best_feat['race']}R をピックアップしました！")
+                    get_shared_cache()["featured_race"] = best_feat
+                    _save_predict_cache(f"{date_str}_{place}_{best_feat['race']}", best_feat)
+                    st.rerun()
+                else:
+                    pt_f.clear()
+                    st.info(f"{date_str[4:6]}/{date_str[6:]} の {place} は開催データ公開前（または非開催）のため取得できませんでした。")
     else:
         data = res["data"]
         ranked = res["ranked"]
@@ -2265,28 +2622,32 @@ if active_mode == "predict":
 
         if fast_recheck:
             jcd = boat_ai.PLACES[res["place"]]
-            with st.spinner("最新オッズ＆直前情報をチェック中..."):
-                new_data = copy.deepcopy(res["data"])
-                try:
-                    before = boat_ai.parse_beforeinfo(res["date_str"], jcd, res["race"], retries=2, timeout=(8, 20))
-                    new_data["weather"] = before["weather"]
-                    new_data["beforeinfo_updated"] = before["updated"]
-                    for b in new_data["boats"]:
-                        num = b["boat"]
-                        if num in before["exhibit"]:
-                            b.update(before["exhibit"][num])
-                        if num in before["start_display"]:
-                            b.update(before["start_display"][num])
-                except Exception:
-                    pass
-                new_odds = boat_ai.fetch_trifecta_odds(res["date_str"], jcd, res["race"], retries=2, timeout=(8, 20))
-                res["data"] = new_data
-                res["odds_map"] = new_odds
-                res["updated_hm"] = datetime.datetime.now(JST).strftime("%H:%M")
-                recompute_result_with_orig(res, orig_data, ai_weights)
-                res["odds_move"] = analyze_odds_movement(race_key, new_odds)
-                _save_predict_cache(race_key, res)
-                st.rerun()
+            pt_rc = ProgressTracker("最新の直前情報・展示を取得中...")
+            new_data = copy.deepcopy(res["data"])
+            pt_rc.update(25, "最新の直前情報・展示を取得中...")
+            try:
+                before = boat_ai.parse_beforeinfo(res["date_str"], jcd, res["race"], retries=2, timeout=(8, 20))
+                new_data["weather"] = before["weather"]
+                new_data["beforeinfo_updated"] = before["updated"]
+                for b in new_data["boats"]:
+                    num = b["boat"]
+                    if num in before["exhibit"]:
+                        b.update(before["exhibit"][num])
+                    if num in before["start_display"]:
+                        b.update(before["start_display"][num])
+            except Exception:
+                pass
+            pt_rc.update(62, "最新の3連単オッズを取得中...")
+            new_odds = boat_ai.fetch_trifecta_odds(res["date_str"], jcd, res["race"], retries=2, timeout=(8, 20))
+            pt_rc.update(86, "急売れ検知＆期待値を再計算中...")
+            res["data"] = new_data
+            res["odds_map"] = new_odds
+            res["updated_hm"] = datetime.datetime.now(JST).strftime("%H:%M")
+            recompute_result_with_orig(res, orig_data, ai_weights)
+            res["odds_move"] = analyze_odds_movement(race_key, new_odds)
+            _save_predict_cache(race_key, res)
+            pt_rc.done("最新オッズ＆展示に更新しました！")
+            st.rerun()
 
         if odds_move.get("has_prev"):
             drops = odds_move.get("drops", [])
@@ -2544,13 +2905,16 @@ if active_mode == "predict":
                 )
                 st.markdown(f'<div class="empty-box">{msg}</div>', unsafe_allow_html=True)
                 if st.button("🤖 最新データでGemini展開推理を実行する", type="primary", use_container_width=True, key="btn_run_ai_ondemand"):
-                    with st.spinner("Gemini AI が足色・展開・勝負度を推理中..."):
-                        prompt = gemini_analyst.build_prompt(
-                            data, ranked, notes, top_prob, ev_list, odds_map, res["boaters"], distortion, ai_weights, orig_data
-                        )
-                        res["ai_report"] = gemini_analyst.ask_gemini(prompt)
-                        res["use_ai"] = True
-                        _save_predict_cache(race_key, res)
+                    pt_ai = ProgressTracker("最新データを整理中...")
+                    pt_ai.update(25, "最新データを整理中...")
+                    prompt = gemini_analyst.build_prompt(
+                        data, ranked, notes, top_prob, ev_list, odds_map, res["boaters"], distortion, ai_weights, orig_data
+                    )
+                    pt_ai.update(65, "Gemini AI が足色・展開・勝負度を推理中...")
+                    res["ai_report"] = gemini_analyst.ask_gemini(prompt)
+                    res["use_ai"] = True
+                    _save_predict_cache(race_key, res)
+                    pt_ai.done("展開推理が完了しました！")
                     st.rerun()
 
         # ◀ 前のR / 次のR ▶ ワンタップ移動バー（下にスクロールしたまま即移動）
@@ -2581,6 +2945,277 @@ if active_mode == "predict":
                 on_click=set_mode, args=("scanner",),
                 use_container_width=True, key="btn_quick_to_scan",
             )
+
+
+# ============================================================
+# モード1.5：🏆 厳選TOP10 ＆ 会場別・厳選（最大5R・毎日自動学習連動）
+# ============================================================
+elif active_mode == "top10":
+    top10_date = st.session_state.get("top10_date", today_jst)
+    top10_date_str = top10_date.strftime("%Y%m%d")
+    w_sig_top = f"{ai_weights.get('trained_races', 0)}_{ai_weights.get('last_updated', '')}"
+    sel_profile = load_selection_profile_cached(w_sig_top)
+    sel_trained = sel_profile.get("trained_races", 0)
+    sel_ntg = sel_profile.get("global_non_torigami_rate", 0.0)
+    sel_roi = sel_profile.get("global_top6_roi", 0.0)
+    sel_upd = sel_profile.get("updated_at") or "初回学習前（基本ルール稼働）"
+
+    st.markdown(
+        f'<div class="lux-card">'
+        f'<div class="lux-card-head">'
+        f'<div><div class="lux-head-title">今日の厳選TOP10 ＆ 会場別厳選</div>'
+        f'<div class="lux-head-sub">DAILY SELF-LEARNING SELECTION ENGINE</div></div>'
+        f'<div class="lux-head-ico">🏆</div>'
+        f'</div>'
+        f'<div class="lux-card-body">'
+        f'<div class="chip-row" style="margin-top:0;">'
+        f'<span class="info-chip info-chip-ok">🧠 学習済 {sel_trained}R</span>'
+        f'<span class="info-chip info-chip-boost">ガミり回避6点基準</span>'
+        f'<span class="info-chip">毎日22:45 最強更新</span>'
+        f'</div>'
+        f'<div style="font-size:11.5px;color:#5C564D;font-weight:700;margin-top:8px;line-height:1.55;">'
+        + (
+            f'直近学習実績：非ガミり的中率 <b>{sel_ntg:.1f}%</b> ／ 6点回収率 <b>{sel_roi:.1f}%</b>（更新: {sel_upd}）'
+            if sel_trained > 0 else
+            '毎晩の自動学習ロボットが全場データを解析し、会場相性・2コース差し頭・ガミり回避精度を毎日自動でアップデートします。'
+        )
+        + '</div></div></div>',
+        unsafe_allow_html=True,
+    )
+
+    with st.expander("別の日付に変更する", expanded=False):
+        new_t10_date = st.date_input("開催日", value=top10_date, key="top10_date")
+        top10_date_str = new_t10_date.strftime("%Y%m%d")
+
+    def _jump_from_selection(item_obj: dict):
+        st.session_state["selected_place"] = item_obj["place"]
+        st.session_state["race_no"] = item_obj["race"]
+        st.session_state.pop(f"chips_pred_{item_obj['date_str']}", None)
+        st.session_state.pop("chips_race_no", None)
+        r_key = f"{item_obj['date_str']}_{item_obj['place']}_{item_obj['race']}"
+        prev = _get_predict_cache(r_key) or {}
+        jumped = {
+            "place": item_obj["place"], "race": item_obj["race"],
+            "date_str": item_obj["date_str"], "data": item_obj["data"],
+            "ranked": item_obj["ranked"], "notes": item_obj["notes"],
+            "top_prob": item_obj["top_prob"], "ev_list": item_obj["ev_list"],
+            "distortion": item_obj["distortion"], "danger": item_obj["danger"],
+            "odds_move": item_obj["odds_move"], "odds_map": item_obj["odds_map"],
+            "orig_exhibit": prev.get("orig_exhibit") or item_obj.get("orig_exhibit", {}),
+            "boaters": prev.get("boaters", []),
+            "use_ai": prev.get("use_ai", False),
+            "ai_report": prev.get("ai_report", ""),
+            "updated_hm": prev.get("updated_hm") or datetime.datetime.now(JST).strftime("%H:%M"),
+        }
+        st.session_state["last_result"] = jumped
+        _save_predict_cache(r_key, jumped)
+        st.session_state["active_mode"] = "predict"
+        st.session_state["nav_mode_pills"] = MODE_TO_LABEL["predict"]
+
+    def _render_selection_card(idx_rank: int, it: dict, key_prefix: str):
+        sel = it["sel"]
+        danger = it["danger"]
+        tier = sel["tier"]
+        tier_cls = "conf-s" if tier == "S" else ("conf-a" if tier == "A" else "conf-b")
+        card_cls = "scan-card scan-card-hot" if tier in ("S", "A") else "scan-card"
+
+        tg_st = sel["torigami_status"]
+        pick_mode = sel.get("pick_mode") or ("4点鉄板枠" if tg_st == "OK_4PT" else "6点バランス枠")
+        is_4pt = (tg_st == "OK_4PT" or pick_mode == "4点鉄板枠")
+        mode_badge = (
+            '<span class="info-chip info-chip-ok">🎯 4点鉄板枠</span>'
+            if is_4pt else '<span class="info-chip">⚖️ 6点バランス枠</span>'
+        )
+        if tg_st == "OK_4PT":
+            tg_badge = '<span class="info-chip info-chip-ok">4点ガミりなし◎</span>'
+        elif tg_st == "OK":
+            tg_badge = '<span class="info-chip info-chip-ok">6点ガミりなし◎</span>'
+        elif tg_st == "CAUTION":
+            tg_badge = '<span class="info-chip info-chip-warn">安目1〜2点注意</span>'
+        else:
+            tg_badge = '<span class="info-chip">オッズ発売前</span>'
+        stab_badge = '<span class="info-chip info-chip-warn">⚠️ 安定板</span>' if sel.get("is_stabilizer") else ""
+
+        reason_chips = "".join(
+            f'<span class="info-chip info-chip-boost">{r_txt}</span>'
+            for r_txt in sel.get("reasons", [])
+        )
+        rec_combos = sel.get("recommended_combos") or sel.get("top6_combos") or [c for c, _ in it["top_prob"][:6]]
+        pt_cnt = len(rec_combos) if rec_combos else (4 if is_4pt else 6)
+        form_txt = " ／ ".join(format_formation_lines(rec_combos)) if rec_combos else "-"
+        odds_sub = (
+            f"{pt_cnt}点最低 {sel['est_min_odds']:.1f}倍 · 平均 {sel['est_avg_odds']:.1f}倍"
+            if sel.get("est_min_odds") is not None else "オッズ公開後に自動判定"
+        )
+        top1 = it["ranked"][0] if it["ranked"] else None
+        honmei_s = f"◎ {top1['boat']}号艇 {top1['name']}（{top1['win_prob']*100:.0f}%）" if top1 else ""
+
+        st.markdown(
+            f'<div class="{card_cls}">'
+            f'<div class="scan-head">'
+            f'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">'
+            f'<span style="font-size:17px;font-weight:900;color:#141519;">#{idx_rank} {it["place"]} {it["race"]}R</span>'
+            f'<span class="conf-badge {tier_cls}">厳選 {tier} · {sel["selection_score"]:.0f}pt</span>'
+            f'</div>'
+            f'<span style="font-size:11.5px;font-weight:800;color:#5C564D;">{danger["icon"]}</span>'
+            f'</div>'
+            f'<div class="chip-row" style="margin:4px 0 7px 0;">{mode_badge}{tg_badge}{stab_badge}{reason_chips}</div>'
+            f'<div class="scan-meta">'
+            f'{honmei_s} ／ {pt_cnt}点カバー率 <b>{sel["top6_prob"]:.1f}%</b><br>'
+            f'推奨{pt_cnt}点：<b>{form_txt}</b><br>'
+            f'<span style="font-size:11.5px;color:#7A7265;">{odds_sub}</span>'
+            f'</div></div>',
+            unsafe_allow_html=True,
+        )
+        st.button(
+            f"🎯 {it['place']} {it['race']}R の詳細・資金配分を開く",
+            key=f"{key_prefix}_{it['place']}_{it['race']}_{idx_rank}",
+            on_click=_jump_from_selection, args=(it,), use_container_width=True,
+        )
+
+    tab_t10, tab_v5 = st.tabs(["🏆 今日の厳選TOP10（全場）", "🏟 会場別・厳選（最大5R）"])
+
+    with tab_t10:
+        place_info_t10 = fetch_active_places_info(top10_date_str)
+        live_places_t10 = place_info_t10.get("active", [])
+        canceled_t10 = place_info_t10.get("canceled", [])
+        if canceled_t10:
+            st.caption(f"🛡️ 本日中止・順延（自動除外済）：{'・'.join(canceled_t10)}")
+
+        check_live_t10 = st.toggle(
+            "💎 上位候補の最新オッズ＆ガミり最終チェックまで行う（おすすめ）",
+            value=True, key="tog_top10_live_odds",
+        )
+        t10_store = get_shared_cache()["top10_all"]
+        cached_t10 = t10_store.get(top10_date_str)
+        t10_btn_lbl = (
+            f"🔄 今日の厳選TOP10を最新データで再選別する（全{len(live_places_t10)}場）"
+            if cached_t10 else
+            f"🏆 今日の厳選TOP10を自動選別する（全{len(live_places_t10)}場横断）"
+        )
+        run_t10 = st.button(
+            t10_btn_lbl,
+            type="secondary" if cached_t10 else "primary",
+            use_container_width=True,
+            disabled=(len(live_places_t10) == 0),
+            key="btn_run_top10_all",
+        )
+        if not live_places_t10:
+            st.info("本日の開催場一覧を取得できませんでした。少し時間をおいて再度お試しください。")
+
+        if run_t10 and live_places_t10:
+            res_t10 = run_top10_all_scan(
+                top10_date_str, live_places_t10, ai_weights, sel_profile,
+                check_live_odds=check_live_t10,
+            )
+            t10_store[top10_date_str] = res_t10
+            cached_t10 = res_t10
+
+        if not cached_t10:
+            st.markdown(
+                '<div class="guide-card">'
+                '<div class="guide-title">🏆 今日の厳選TOP10（無理な数合わせなし）</div>'
+                '<div class="guide-step"><b>1.</b> 本日開催の全会場を横断チェックし、赤信号・B級運ゲー・6点ガミり地雷を自動除外</div>'
+                '<div class="guide-step"><b>2.</b> 硬くても6点でプラスになりやすい勝負レースや、2コース実力差し頭などを厳選スコア順に最大10R表示</div>'
+                '<div class="guide-step"><b>3.</b> 基準を満たすレースが10個未満の日は、無理に水増しせず本命だけ正直に出します</div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            t10_items = cached_t10.get("items", [])
+            st.markdown(
+                f'<div class="race-hero">'
+                f'<div class="race-hero-top">'
+                f'<div class="race-hero-name">🏆 今日の厳選 {len(t10_items)}レース</div>'
+                f'<div class="race-hero-date">{cached_t10.get("updated_hm", "")}更新（{cached_t10.get("elapsed", 0)}秒）</div>'
+                f'</div>'
+                f'<div class="chip-row">'
+                f'<span class="info-chip info-chip-ok">全{cached_t10.get("scanned_places", 0)}場・{cached_t10.get("scanned_races", 0)}Rから厳選</span>'
+                f'<span class="info-chip info-chip-boost">基準クリア計 {cached_t10.get("qualified_count", 0)}R</span>'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
+            if not t10_items:
+                st.markdown(
+                    '<div class="empty-box">🛡️ 本日は厳選基準を満たすレースが見つかりませんでした（無理に買わず見送り推奨）。</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                for idx_r, it in enumerate(t10_items, start=1):
+                    _render_selection_card(idx_r, it, "jump_t10")
+
+    with tab_v5:
+        v5_place = render_place_selector(top10_date, "top10_selected_place", "top10", "厳選を出す会場をえらぶ")
+        v5_key = f"{top10_date_str}_{v5_place}"
+        v5_store = get_shared_cache()["top10_venue"]
+        cached_v5 = v5_store.get(v5_key)
+
+        v5_done_places = [
+            k.split("_", 1)[1] for k in v5_store.keys()
+            if k.startswith(f"{top10_date_str}_")
+        ]
+        if v5_done_places:
+            st.caption("⚡ 選別済（タップで0秒表示）：" + "・".join(v5_done_places))
+
+        v5_btn_lbl = (
+            f"🔄 {v5_place} の厳選レースを最新オッズで再選別（読込済）"
+            if cached_v5 else
+            f"🏟 {v5_place} の厳選ピックアップ（最大5R）を出す"
+        )
+        run_v5 = st.button(
+            v5_btn_lbl,
+            type="secondary" if cached_v5 else "primary",
+            use_container_width=True,
+            key="btn_run_venue_top5",
+        )
+        if run_v5:
+            res_v5 = run_venue_top5_scan(
+                top10_date_str, v5_place, ai_weights, sel_profile,
+                force_refresh=bool(cached_v5),
+            )
+            v5_store[v5_key] = res_v5
+            _prune_cache(v5_store, 36)
+            cached_v5 = res_v5
+
+        if not cached_v5:
+            st.markdown(
+                '<div class="guide-card">'
+                '<div class="guide-title">🏟 会場別・厳選ピックアップ（最大5R・水増しなし）</div>'
+                '<div class="guide-step"><b>1.</b> 上から開催中の会場をタップしてボタンを押すだけ</div>'
+                '<div class="guide-step"><b>2.</b> 全12Rを精査し、勝負になるレースだけ<b>最大5レース</b>に絞って即表示します</div>'
+                '<div class="guide-step"><b>3.</b> 基準クリアが2Rだけなら2Rのみ、0Rなら「今日は見送り推奨」と正直に出します</div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            v5_items = cached_v5.get("items", [])
+            v5_skipped = cached_v5.get("skipped", [])
+            st.markdown(
+                f'<div class="race-hero">'
+                f'<div class="race-hero-top">'
+                f'<div class="race-hero-name">🏟 {cached_v5["place"]} 厳選 {len(v5_items)}R</div>'
+                f'<div class="race-hero-date">{cached_v5.get("updated_hm", "")}更新（{cached_v5.get("elapsed", 0)}秒）</div>'
+                f'</div>'
+                f'<div class="chip-row">'
+                f'<span class="info-chip info-chip-ok">全{cached_v5.get("total_scanned", 0)}R精査 → 厳選{len(v5_items)}R</span>'
+                f'<span class="info-chip">見送り除外 {len(v5_skipped)}R</span>'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
+            if not v5_items:
+                st.markdown(
+                    f'<div class="empty-box">🛡️ 本日の <b>{cached_v5["place"]}</b> は厳選基準を満たすレースがありませんでした（今日は見送り推奨）。<br>'
+                    '無理に数合わせをせず、他の会場か「今日の厳選TOP10」から狙うのがおすすめです。</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                for idx_r, it in enumerate(v5_items, start=1):
+                    _render_selection_card(idx_r, it, "jump_v5")
+
+            if v5_skipped:
+                with st.expander(f"🛡️ 除外した見送りレース一覧（{len(v5_skipped)}R）", expanded=False):
+                    for sk in v5_skipped:
+                        st.caption(f"・{sk['race']}R：{sk['sel'].get('skip_reason', '基準未満')}（スコア {sk['sel']['selection_score']:.0f}pt）")
 
 
 # ============================================================
@@ -2994,23 +3629,23 @@ elif active_mode == "backtest":
 
     if bt_run:
         jcd = boat_ai.PLACES[bt_place]
-        prog = st.progress(0.0)
-        status = st.empty()
+        pt_bt = ProgressTracker(f"{bt_place} の答え合わせを開始します...")
         rows = []
         errors = []
         target_races = list(range(start_r, end_r + 1))
-        total_targets = len(target_races)
+        total_targets = max(len(target_races), 1)
         w_sig = json.dumps(ai_weights, sort_keys=True)
 
         for idx_r, rno in enumerate(target_races, start=1):
+            pct_bt = int((idx_r - 1) / total_targets * 100)
             br_key = f"{bt_date_str}_{bt_place}_{rno}_{hash(w_sig)}"
             cached_r = bt_race_store.get(br_key)
             if cached_r and cached_r.get("finished"):
                 rows.append(cached_r)
-                prog.progress(idx_r / total_targets)
+                pt_bt.update(int(idx_r / total_targets * 100), f"{bt_place} {rno}R はキャッシュ読込済 ({idx_r}/{total_targets})")
                 continue
 
-            status.info(f"{bt_place} {rno}R を取得中… ({idx_r}/{total_targets})")
+            pt_bt.update(max(5, pct_bt), f"{bt_place} {rno}R の結果を取得中… ({idx_r}/{total_targets})")
             try:
                 ev_res = boat_ai.evaluate_race(
                     bt_date_str, jcd, bt_place, rno, bet_unit=100, weights=ai_weights
@@ -3025,11 +3660,10 @@ elif active_mode == "backtest":
                         break
             except Exception as e:
                 errors.append(f"{rno}R エラー: {e}")
-            prog.progress(idx_r / total_targets)
+            pt_bt.update(int(idx_r / total_targets * 100), f"{bt_place} {rno}R 完了 ({idx_r}/{total_targets})")
             time.sleep(0.25)
 
-        prog.empty()
-        status.empty()
+        pt_bt.done(f"{bt_place} の答え合わせ完了（{len(rows)}R集計）")
 
         new_bt = {
             "place": bt_place, "date_str": bt_date_str,
@@ -3225,11 +3859,37 @@ else:
         unsafe_allow_html=True,
     )
 
-    if st.button("🔄 GitHubに保存された最新の脳みそを再読込", use_container_width=True, key="btn_reload_weights"):
+    if st.button("🔄 GitHubに保存された最新の脳みそ＆厳選プロファイルを再読込", use_container_width=True, key="btn_reload_weights"):
         st.session_state["ai_weights"] = boat_ai.load_weights()
-        st.success("最新の脳みそを読み込みました！")
+        load_selection_profile_cached.clear()
+        st.success("最新の脳みそ＆厳選プロファイルを読み込みました！")
         time.sleep(0.5)
         st.rerun()
+
+    sel_p_view = load_selection_profile_cached(f"{ai_weights.get('trained_races', 0)}_{ai_weights.get('last_updated', '')}")
+    if sel_p_view.get("trained_races", 0) > 0:
+        bands_v = sel_p_view.get("fav_odds_bands") or {}
+        band_parts = []
+        for bk, short_lbl in (("low", "〜7倍"), ("mid", "7〜12倍"), ("high", "12倍〜")):
+            bi = bands_v.get(bk) or {}
+            if bi.get("races", 0) > 0:
+                band_parts.append(f"{short_lbl}:回収{bi.get('roi', 0.0):.0f}%({bi.get('bonus', 0.0):+.1f})")
+        band_html = f"<br>1番人気帯：{' ／ '.join(band_parts)}" if band_parts else ""
+        r7_v = sel_p_view.get("recent_7d") or {}
+        r7_html = (
+            f"<br>直近7日({r7_v['races']}R)：イン{r7_v.get('in_rate', 0.0):.0f}% · 2差し{r7_v.get('sashi2_rate', 0.0):.0f}% · まくり{r7_v.get('makuri_rate', 0.0):.0f}%"
+            if r7_v.get("races", 0) > 0 else ""
+        )
+        st.markdown(
+            f'<div class="learn-box">'
+            f'<div class="learn-title">🏆 厳選TOP10・会場別厳選の毎日学習プロファイル（135%版）</div>'
+            f'<div class="learn-text">'
+            f'累計 <b>{sel_p_view["trained_races"]}R</b> を解析済（更新: {sel_p_view.get("updated_at", "-")}）<br>'
+            f'非ガミり的中率：<b>{sel_p_view.get("global_non_torigami_rate", 0.0):.1f}%</b> ／ 6点回収率：<b>{sel_p_view.get("global_top6_roi", 0.0):.1f}%</b>'
+            f'{band_html}{r7_html}'
+            f'</div></div>',
+            unsafe_allow_html=True,
+        )
 
     for key, label in boat_ai.WEIGHT_LABELS.items():
         val = ai_weights[key]

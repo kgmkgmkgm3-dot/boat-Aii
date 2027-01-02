@@ -75,6 +75,37 @@ HEADERS = {
 
 WEIGHTS_FILE = "ai_weights.json"
 DAILY_CACHE_FILE = "daily_cache.json"
+SELECTION_PROFILE_FILE = "selection_profile.json"
+
+DEFAULT_SELECTION_PROFILE = {
+    "version": 2,
+    "updated_at": "",
+    "trained_races": 0,
+    "global_top6_hit_rate": 0.0,
+    "global_non_torigami_rate": 0.0,
+    "global_top6_roi": 0.0,
+    "pattern_bonuses": {
+        "in_a1_bonus": 8.0,
+        "sashi2_bonus": 7.5,
+        "center3_balance": 4.0,
+        "motor_gap_bonus": 6.0,
+        "torigami_penalty": 18.0,
+        "f_risk_penalty": 14.0,
+    },
+    "fav_odds_bands": {
+        "low": {"label": "1番人気7倍未満", "races": 0, "hit_rate": 0.0, "non_torigami_rate": 0.0, "roi": 0.0, "bonus": 0.0},
+        "mid": {"label": "1番人気7〜12倍", "races": 0, "hit_rate": 0.0, "non_torigami_rate": 0.0, "roi": 0.0, "bonus": 0.0},
+        "high": {"label": "1番人気12倍以上", "races": 0, "hit_rate": 0.0, "non_torigami_rate": 0.0, "roi": 0.0, "bonus": 0.0},
+    },
+    "recent_7d": {
+        "races": 0,
+        "in_rate": 0.0,
+        "sashi2_rate": 0.0,
+        "makuri_rate": 0.0,
+        "venues": {},
+    },
+    "venues": {},
+}
 
 DEFAULT_WEIGHTS = {
     "in_strength_mult": 1.0,
@@ -553,6 +584,12 @@ def parse_beforeinfo(date: str, jcd: str, race: int, retries: int = 2, timeout=(
                     if w_label:
                         weather["風向"] = w_label
                         weather["風向コード"] = str(w_code)
+
+    page_txt = soup.get_text(" ", strip=True)
+    if "安定板" in page_txt:
+        weather["安定板"] = "使用"
+    if "1200m" in page_txt or "１２００" in page_txt:
+        weather["周回短縮"] = "1200m"
 
     return {
         "updated": has_valid_exhibit, "exhibit": exhibit_map,
@@ -1386,6 +1423,385 @@ def train_weights_from_races(race_records: list, current_weights: dict = None) -
     return {
         "improved": improved, "before": before_metrics, "after": best_metrics,
         "new_weights": best_w, "changes": changes,
+    }
+
+
+def load_selection_profile(filepath: str = SELECTION_PROFILE_FILE) -> dict:
+    """毎日自動学習で更新される厳選プロファイルを読み込む（v2：オッズ帯・前後半・直近7日トレンド対応）"""
+    base = copy.deepcopy(DEFAULT_SELECTION_PROFILE)
+    if os.path.exists(filepath):
+        try:
+            with open(filepath, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict):
+                for k in ("version", "updated_at", "trained_races", "global_top6_hit_rate", "global_non_torigami_rate", "global_top6_roi"):
+                    if k in raw:
+                        base[k] = raw[k]
+                if isinstance(raw.get("pattern_bonuses"), dict):
+                    for pk, pv in raw["pattern_bonuses"].items():
+                        if pk in base["pattern_bonuses"]:
+                            try:
+                                base["pattern_bonuses"][pk] = round(float(pv), 2)
+                            except Exception:
+                                pass
+                if isinstance(raw.get("fav_odds_bands"), dict):
+                    for bk, bv in raw["fav_odds_bands"].items():
+                        if bk in base["fav_odds_bands"] and isinstance(bv, dict):
+                            base["fav_odds_bands"][bk].update(bv)
+                if isinstance(raw.get("recent_7d"), dict):
+                    base["recent_7d"].update(raw["recent_7d"])
+                if isinstance(raw.get("venues"), dict):
+                    base["venues"] = raw["venues"]
+        except Exception:
+            pass
+    return base
+
+
+def save_selection_profile(profile: dict, filepath: str = SELECTION_PROFILE_FILE) -> bool:
+    try:
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(profile, f, ensure_ascii=False, indent=2)
+        return True
+    except Exception:
+        return False
+
+
+def build_smart_top6(data: dict, ranked: list, trifecta_probs: dict, odds_map: dict = None) -> list:
+    """反省ルールを反映した『6点フォーカス』を生成（2コース実力差し頭＆3号艇バランス維持）"""
+    if not trifecta_probs:
+        return []
+    sorted_all = sorted(trifecta_probs.items(), key=lambda x: x[1], reverse=True)
+    top6 = [c for c, _ in sorted_all[:6]]
+    if len(top6) < 6:
+        return top6
+
+    boats = data.get("boats", [])
+    course_to_boat = {(b.get("st_course") or b["boat"]): b for b in boats}
+    c1 = course_to_boat.get(1)
+    c2 = course_to_boat.get(2)
+    c3 = course_to_boat.get(3)
+
+    if c1 and c2:
+        c2_nat = parse_float(c2.get("nat_win"), 0.0) or 0.0
+        c2_mot = parse_float(c2.get("motor_2ren"), 0.0) or 0.0
+        c2_strong = (c2.get("class") == "A1") or (c2_nat >= 6.20) or (c2_mot >= 38.0)
+        b1_no, b2_no = c1["boat"], c2["boat"]
+        has_sashi2 = any(c[0] == b2_no and c[1] == b1_no for c in top6)
+        if c2_strong and not has_sashi2:
+            sashi_cands = [(c, p) for c, p in sorted_all if c[0] == b2_no and c[1] == b1_no and p >= 0.015]
+            if sashi_cands:
+                top6[-1] = sashi_cands[0][0]
+
+    if c1 and c3:
+        b1_no, b3_no = c1["boat"], c3["boat"]
+        c3_nat = parse_float(c3.get("nat_win"), 0.0) or 0.0
+        in_heavy = sum(1 for c in top6 if c[0] == b1_no) >= 4
+        has_3 = any(b3_no in (c[1], c[2]) for c in top6)
+        if in_heavy and not has_3 and c3_nat >= 4.8:
+            c3_cands = [
+                (c, p) for c, p in sorted_all
+                if c[0] == b1_no and b3_no in (c[1], c[2]) and c not in top6 and p >= 0.02
+            ]
+            if c3_cands:
+                top6[-1] = c3_cands[0][0]
+
+    return top6
+
+
+def score_race_for_selection(
+    data: dict,
+    ranked: list,
+    trifecta_probs: dict,
+    odds_map: dict = None,
+    danger: dict = None,
+    selection_profile: dict = None,
+) -> dict:
+    """
+    135%版・厳選TOP10＆会場別最大5R選別エンジン（毎日自動学習プロファイル連動）。
+    ① 安定板・1200mのシビア減点（強い2コース差し根拠がなければ除外寄り）
+    ② 6点バランス枠 vs 4点鉄板枠の2軸自動切替（堅い好番組を4点資金配分で拾う）
+    ③ モーター2連率 × 今節着順・展示タイムの連動チェック（見かけ倒しを除外）
+    ④ 1番人気オッズ帯学習・前後半(1-6R/7-12R)学習・直近7日決まり手トレンド連動
+    """
+    prof = selection_profile or load_selection_profile()
+    pb = prof.get("pattern_bonuses", DEFAULT_SELECTION_PROFILE["pattern_bonuses"])
+    place = data.get("place", "")
+    race_no = int(data.get("race", 1) or 1)
+    boats = data.get("boats", [])
+    weather = data.get("weather") or {}
+    odds_map = odds_map or {}
+
+    top6 = build_smart_top6(data, ranked, trifecta_probs, odds_map)
+    top4 = top6[:4]
+    top6_prob = sum(trifecta_probs.get(c, 0.0) for c in top6)
+    top4_prob = sum(trifecta_probs.get(c, 0.0) for c in top4)
+
+    course_to_boat = {(b.get("st_course") or b["boat"]): b for b in boats}
+    c1 = course_to_boat.get(1)
+    c2 = course_to_boat.get(2)
+
+    wm = extract_weather_metrics(weather)
+    wind_speed = wm["wind_speed"]
+    wave_height = wm["wave_height"]
+    title_s = str(data.get("title", ""))
+
+    # ① 安定板・1200m検知
+    is_stabilizer = (
+        bool(weather.get("安定板"))
+        or bool(weather.get("周回短縮"))
+        or ("安定板" in title_s)
+        or ("1200m" in title_s)
+    )
+
+    a1_cnt = sum(1 for b in boats if b.get("class") == "A1")
+    b_cnt = sum(1 for b in boats if b.get("class") in ("B1", "B2"))
+    f_boats = [b["boat"] for b in boats if "F1" in str(b.get("F", "")) or "F2" in str(b.get("F", ""))]
+    f2_in = bool(c1 and "F2" in str(c1.get("F", "")))
+    f1_in = bool(c1 and "F1" in str(c1.get("F", "")))
+
+    is_red = bool(danger and danger.get("level") == "RED")
+    is_yellow = bool(danger and danger.get("level") == "YELLOW")
+    is_b_chaos = (a1_cnt == 0 and b_cnt >= 5)
+
+    p1 = ranked[0]["win_prob"] if ranked else 0.0
+    p2 = ranked[1]["win_prob"] if len(ranked) > 1 else 0.0
+
+    # 2コース実力者の有無
+    c2_nat = parse_float(c2.get("nat_win"), 0.0) if c2 else 0.0
+    c2_mot = parse_float(c2.get("motor_2ren"), 33.0) if c2 else 33.0
+    has_strong_2c = bool(c2 and (c2.get("class") == "A1" or c2_nat >= 6.20 or c2_mot >= 40.0))
+
+    # オッズ解析・1番人気オッズ帯・6点 vs 4点鉄板枠の自動判定
+    dist = analyze_market_distortion(trifecta_probs, odds_map) if odds_map else {"ev_picks": [], "overbet_traps": [], "detail_map": {}, "has_odds": False}
+    ev_picks = dist.get("ev_picks", [])
+    max_ev = max((x[3] for x in ev_picks), default=0.0)
+
+    valid_all_odds = [o for o in odds_map.values() if o and o > 0]
+    fav1_odds = min(valid_all_odds) if valid_all_odds else None
+
+    top6_odds = [odds_map[c] for c in top6 if c in odds_map and odds_map[c] and odds_map[c] > 0]
+    top4_odds = [odds_map[c] for c in top4 if c in odds_map and odds_map[c] and odds_map[c] > 0]
+    est_min_odds = min(top6_odds) if top6_odds else None
+    est_avg_odds = (sum(top6_odds) / len(top6_odds)) if top6_odds else None
+    non_torigami_cnt = sum(1 for o in top6_odds if o >= 6.0)
+
+    pick_mode = "6点バランス枠"
+    recommended_combos = top6
+    rec_prob = top6_prob
+
+    if not top6_odds:
+        torigami_status = "PRE_ODDS"
+    elif est_min_odds >= 6.2:
+        torigami_status = "OK"
+    elif non_torigami_cnt >= 4 and (est_avg_odds or 0.0) >= 8.5:
+        torigami_status = "CAUTION"
+    else:
+        # ② 6点だとガミる堅い番組 → 4点鉄板枠でガミり回避できるかチェック！
+        t4_min = min(top4_odds) if top4_odds else 0.0
+        t4_avg = (sum(top4_odds) / len(top4_odds)) if top4_odds else 0.0
+        if (not is_red) and (not is_yellow) and (not is_stabilizer) and p1 >= 0.48 and top4_prob >= 0.36 and t4_min >= 4.2 and t4_avg >= 5.8:
+            pick_mode = "4点鉄板枠"
+            recommended_combos = top4
+            rec_prob = top4_prob
+            est_min_odds = t4_min
+            est_avg_odds = t4_avg
+            torigami_status = "OK_4PT"
+        else:
+            torigami_status = "TRAP"
+
+    # スコア計算（0〜100スケール）
+    score = 34.0
+    reasons = []
+
+    # 1) 推奨買い目の的中見込み
+    score += min(28.0, top6_prob * 62.0)
+
+    # 2) 1着候補の抜けた信頼度
+    if p1 >= 0.45:
+        score += 7.0
+    elif p1 >= 0.34:
+        score += 4.0
+    elif p1 < 0.25 and (p1 - p2) < 0.04:
+        score -= 10.0
+
+    # 3) 好機イン・A1イン（③モーター×今節着順・展示タイム連動チェック）
+    ex_vals = [b["exhibit_time"] for b in boats if b.get("exhibit_time") is not None]
+    avg_ex = (sum(ex_vals) / len(ex_vals)) if ex_vals else None
+
+    def _is_real_motor_live(b_obj: dict) -> bool:
+        if not b_obj:
+            return False
+        m_v = parse_float(b_obj.get("motor_2ren"), 33.0) or 33.0
+        if m_v < 37.5:
+            return False
+        s_res = b_obj.get("series_results") or []
+        ex_t = b_obj.get("exhibit_time")
+        good_series = bool(len(s_res) >= 2 and (sum(s_res) / len(s_res)) <= 2.8)
+        bad_series = bool(len(s_res) >= 2 and (sum(s_res) / len(s_res)) >= 4.2)
+        good_ex = bool(ex_t is not None and avg_ex is not None and (avg_ex - ex_t) >= 0.02)
+        bad_ex = bool(ex_t is not None and avg_ex is not None and (ex_t - avg_ex) >= 0.04)
+        if bad_series or bad_ex:
+            return False
+        # 今節成績か展示のどちらかが裏付けている（どちらも未取得なら数字を軽く信じる）
+        return good_series or good_ex or (not s_res and ex_t is None)
+
+    if c1 and c1.get("class") == "A1" and not f2_in:
+        score += float(pb.get("in_a1_bonus", 8.0))
+        if _is_real_motor_live(c1):
+            score += 2.5
+            reasons.append("実足◎A1イン")
+        else:
+            reasons.append("A1イン軸")
+
+    # 4) 2コース実力者の差し頭妙味
+    if has_strong_2c:
+        sashi_add = float(pb.get("sashi2_bonus", 7.5))
+        if f1_in:
+            sashi_add += 2.5
+        if _is_real_motor_live(c2):
+            sashi_add += 2.0
+        score += sashi_add
+        reasons.append("2差し頭妙味")
+
+    # 5) ③モーター×今節・展示が噛み合った実足機力差のみ加点
+    live_motor_boats = [b for b in boats if _is_real_motor_live(b)]
+    mots = [parse_float(b.get("motor_2ren"), 33.0) or 33.0 for b in boats]
+    if live_motor_boats and mots and (max(mots) - min(mots)) >= 14.0:
+        score += float(pb.get("motor_gap_bonus", 6.0))
+        if len(reasons) < 3:
+            reasons.append("機力×今節◎")
+
+    # 6) 期待値お宝 & ガミり回避ボーナス/ペナルティ
+    if torigami_status == "OK":
+        score += 9.0
+        reasons.append("6点ガミり回避OK")
+    elif torigami_status == "OK_4PT":
+        score += 8.0
+        reasons.append("4点鉄板・ガミり回避")
+    elif torigami_status == "CAUTION":
+        score += 2.0
+    elif torigami_status == "TRAP":
+        score -= float(pb.get("torigami_penalty", 18.0))
+
+    if max_ev >= 1.35:
+        score += 10.0
+        if len(reasons) < 3:
+            reasons.append(f"高期待値 EV{max_ev:.2f}")
+    elif max_ev >= 1.15:
+        score += 5.5
+        if len(reasons) < 3:
+            reasons.append(f"期待値◎ EV{max_ev:.2f}")
+
+    # 7) ④-A 毎日学習：1番人気オッズ帯ボーナス
+    fav_band_key = ""
+    fav_band_bonus = 0.0
+    if fav1_odds is not None:
+        fav_band_key = "low" if fav1_odds < 7.0 else ("mid" if fav1_odds < 12.0 else "high")
+        fb_info = (prof.get("fav_odds_bands") or {}).get(fav_band_key)
+        if isinstance(fb_info, dict) and fb_info.get("races", 0) >= 12:
+            fav_band_bonus = max(-6.0, min(7.0, float(fb_info.get("bonus", 0.0))))
+            score += fav_band_bonus
+            if fav_band_bonus >= 3.0 and len(reasons) < 3:
+                reasons.append("得意オッズ帯◎")
+
+    # 8) ④-B 毎日学習：会場相性 ＋ 前半(1-6R)/後半(7-12R)得意ゾーン
+    v_info = (prof.get("venues") or {}).get(place)
+    venue_bonus = 0.0
+    half_bonus = 0.0
+    if isinstance(v_info, dict) and v_info.get("races", 0) >= 6:
+        venue_bonus = max(-8.0, min(10.0, float(v_info.get("venue_bonus", 0.0))))
+        score += venue_bonus
+        h_key = "first_half_bonus" if race_no <= 6 else "second_half_bonus"
+        half_bonus = max(-5.0, min(6.0, float(v_info.get(h_key, 0.0))))
+        score += half_bonus
+        if half_bonus >= 2.5 and len(reasons) < 3:
+            reasons.append("前半得意◎" if race_no <= 6 else "後半得意◎")
+        elif venue_bonus >= 3.5 and len(reasons) < 3:
+            reasons.append(f"学習相性◎({place})")
+
+    # 9) ④-C 毎日学習：直近7日間の決まり手トレンド連動
+    r7_v = ((prof.get("recent_7d") or {}).get("venues") or {}).get(place)
+    recent_bonus = 0.0
+    trend_tag = ""
+    if isinstance(r7_v, dict) and r7_v.get("races", 0) >= 5:
+        recent_bonus = max(-4.0, min(5.0, float(r7_v.get("recent_bonus", 0.0))))
+        score += recent_bonus
+        trend_tag = r7_v.get("trend_tag", "")
+        if trend_tag and len(reasons) < 3:
+            reasons.append(trend_tag)
+
+    # 10) ①安定板・荒天・リスク減点（2027-01-02 浜名湖12R 4万舟の学び反映）
+    if is_stabilizer:
+        if has_strong_2c and not is_yellow:
+            score -= 6.0
+            if len(reasons) < 3:
+                reasons.append("安定板・2差し警戒")
+        else:
+            score -= 14.0
+    if is_yellow:
+        score -= 7.0
+    if wind_speed >= 6.0 or wave_height >= 6.0:
+        score -= 12.0
+    if len(f_boats) >= 3:
+        score -= float(pb.get("f_risk_penalty", 14.0)) * 0.65
+    if f2_in:
+        score -= float(pb.get("f_risk_penalty", 14.0))
+
+    # 11) 選抜・準優・優勝戦・企画番組の安定度加点（安定板なし時のみ）
+    if (not is_stabilizer) and any(kw in title_s for kw in ("優勝戦", "準優勝", "ドリーム", "選抜", "特選")):
+        score += 3.5
+
+    score = round(max(0.0, min(99.9, score)), 1)
+
+    # 厳格な採用判定（無理に数合わせをしない！）
+    skip_reason = ""
+    if is_red:
+        skip_reason = "絶対見送りセンサー（赤信号）"
+    elif f2_in:
+        skip_reason = "イン艇F2持ち（大波乱リスク）"
+    elif is_b_chaos:
+        skip_reason = "A1不在のB級戦（運ゲー回避）"
+    elif is_stabilizer and (is_yellow or not has_strong_2c) and score < 68.0:
+        skip_reason = "安定板・荒天水面（波乱回避）"
+    elif torigami_status == "TRAP":
+        skip_reason = "ガミり危険（4点でも安目すぎ）"
+    elif score < 55.0:
+        skip_reason = "厳選スコア基準未満"
+
+    is_qualified = (skip_reason == "")
+    if not is_qualified:
+        tier = "SKIP"
+    elif score >= 76.0:
+        tier = "S"
+    elif score >= 65.0:
+        tier = "A"
+    else:
+        tier = "B"
+
+    if not reasons and is_qualified:
+        reasons.append("堅実バランス型")
+
+    return {
+        "selection_score": score,
+        "tier": tier,
+        "is_qualified": is_qualified,
+        "skip_reason": skip_reason,
+        "pick_mode": pick_mode,
+        "torigami_status": torigami_status,
+        "is_stabilizer": is_stabilizer,
+        "top6_combos": top6,
+        "recommended_combos": recommended_combos,
+        "top6_prob": round(rec_prob * 100.0, 1),
+        "est_min_odds": round(est_min_odds, 1) if est_min_odds is not None else None,
+        "est_avg_odds": round(est_avg_odds, 1) if est_avg_odds is not None else None,
+        "ev_count": len(ev_picks),
+        "max_ev": round(max_ev, 2),
+        "venue_bonus": round(venue_bonus, 1),
+        "half_bonus": round(half_bonus, 1),
+        "recent_bonus": round(recent_bonus, 1),
+        "fav_band_bonus": round(fav_band_bonus, 1),
+        "trend_tag": trend_tag,
+        "reasons": reasons[:3],
     }
 
 

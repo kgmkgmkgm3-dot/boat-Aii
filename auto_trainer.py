@@ -297,6 +297,338 @@ def save_venue_ranking(ranking: dict, filepath: str = RANKING_FILE) -> None:
         json.dump(ranking, f, ensure_ascii=False, indent=2)
 
 
+def build_selection_profile(history_raw: list, weights: dict, bet_unit: int = 100) -> dict:
+    """
+    135%版：全履歴から『今日の厳選TOP10』『各会場最大5R選別』の精度を毎日自動更新する
+    selection_profile.json (v2) を学習生成する。
+    ・会場別の6点的中率 / 非ガミり的中率（払戻>=600円） / 6点回収率 / 2コース差し勝率
+    ・前半（1〜6R）vs 後半（7〜12R）の会場別得意ゾーン学習
+    ・1番人気オッズ帯別（<7倍 / 7〜12倍 / 12倍以上）の回収率＆補正学習
+    ・直近7日間の決まり手トレンド（イン・2差し・まくり）学習
+    ・パターン別（A1イン・2コース実力差し・機力差・ガミり地雷・F多発）の実績補正
+    """
+    w = boat_ai.sanitize_weights(weights)
+    code_to_place = {code: name for name, code in boat_ai.PLACES.items()}
+    profile = copy.deepcopy(boat_ai.DEFAULT_SELECTION_PROFILE)
+
+    def _parse_date_ymd(d_str: str):
+        if len(d_str) == 8 and d_str.isdigit():
+            try:
+                return datetime.date(int(d_str[:4]), int(d_str[4:6]), int(d_str[6:8]))
+            except Exception:
+                return None
+        return None
+
+    # 直近7日間の基準日（履歴内の最新開催日）を特定
+    all_dates = []
+    for item in history_raw:
+        k_s = str(item.get("key", ""))
+        p0 = k_s.split("_")[0] if "_" in k_s else ""
+        d_obj = _parse_date_ymd(p0) or _parse_date_ymd(str((item.get("data") or {}).get("date", "")))
+        if d_obj is not None:
+            all_dates.append(d_obj)
+    latest_date = max(all_dates) if all_dates else None
+    recent_cutoff = (latest_date - datetime.timedelta(days=6)) if latest_date else None
+
+    venue_stats = {}
+    pat_stats = {
+        "in_a1": {"n": 0, "hit": 0, "non_tg": 0, "cost": 0, "ret": 0},
+        "sashi2": {"n": 0, "hit": 0, "non_tg": 0, "cost": 0, "ret": 0},
+        "motor_gap": {"n": 0, "hit": 0, "non_tg": 0, "cost": 0, "ret": 0},
+        "torigami": {"n": 0, "hit": 0, "non_tg": 0, "cost": 0, "ret": 0},
+        "f_risk": {"n": 0, "hit": 0, "non_tg": 0, "cost": 0, "ret": 0},
+    }
+    fav_band_stats = {
+        "low": {"n": 0, "hit": 0, "non_tg": 0, "cost": 0, "ret": 0},
+        "mid": {"n": 0, "hit": 0, "non_tg": 0, "cost": 0, "ret": 0},
+        "high": {"n": 0, "hit": 0, "non_tg": 0, "cost": 0, "ret": 0},
+    }
+    r7_global = {"races": 0, "in_wins": 0, "sashi2_wins": 0, "makuri_wins": 0}
+    r7_venues = {}
+
+    tot_races = tot_hits = tot_non_tg = tot_cost = tot_ret = 0
+
+    for item in history_raw:
+        rec = _deserialize_record(item)
+        data = rec.get("data")
+        odds_map = rec.get("odds_map") or {}
+        tri = rec.get("trifecta") or []
+        if not data or not odds_map or not tri:
+            continue
+
+        key = rec.get("key", "")
+        parts = key.split("_")
+        date_str = parts[0] if len(parts) >= 1 and len(parts[0]) == 8 else str(data.get("date", ""))
+        place = data.get("place") or (code_to_place.get(parts[1]) if len(parts) >= 2 else "")
+        if not place:
+            continue
+
+        race_no = rec.get("race") or data.get("race")
+        if race_no is None and len(parts) >= 3 and parts[2].isdigit():
+            race_no = int(parts[2])
+        try:
+            race_no = int(race_no or 1)
+        except Exception:
+            race_no = 1
+
+        winning_map = dict(tri)
+        win_first_boats = {c[0] for c in winning_map.keys()}
+
+        ranked, trifecta_probs, _ = boat_ai.score_boats(data, [], weights=w)
+        top6 = boat_ai.build_smart_top6(data, ranked, trifecta_probs, odds_map)
+        if not top6:
+            continue
+
+        cost = len(top6) * bet_unit
+        ret = sum(winning_map[c] * bet_unit // 100 for c in top6 if c in winning_map)
+        is_hit = 1 if ret > 0 else 0
+        is_non_tg = 1 if ret >= cost else 0
+
+        tot_races += 1
+        tot_hits += is_hit
+        tot_non_tg += is_non_tg
+        tot_cost += cost
+        tot_ret += ret
+
+        boats = data.get("boats", [])
+        course_to_boat = {(b.get("st_course") or b["boat"]): b for b in boats}
+        c1 = course_to_boat.get(1)
+        c2 = course_to_boat.get(2)
+        c3 = course_to_boat.get(3)
+        c4 = course_to_boat.get(4)
+        in_win = 1 if (c1 and c1["boat"] in win_first_boats) else 0
+        sashi2_win = 1 if (c2 and c2["boat"] in win_first_boats) else 0
+        makuri_win = 1 if (
+            (c3 and c3["boat"] in win_first_boats) or (c4 and c4["boat"] in win_first_boats)
+        ) else 0
+
+        vs = venue_stats.setdefault(place, {
+            "races": 0, "hits": 0, "non_tg": 0, "cost": 0, "ret": 0,
+            "in_wins": 0, "sashi2_wins": 0,
+            "h1_n": 0, "h1_non_tg": 0, "h1_cost": 0, "h1_ret": 0,
+            "h2_n": 0, "h2_non_tg": 0, "h2_cost": 0, "h2_ret": 0,
+        })
+        vs["races"] += 1
+        vs["hits"] += is_hit
+        vs["non_tg"] += is_non_tg
+        vs["cost"] += cost
+        vs["ret"] += ret
+        vs["in_wins"] += in_win
+        vs["sashi2_wins"] += sashi2_win
+
+        if race_no <= 6:
+            vs["h1_n"] += 1
+            vs["h1_non_tg"] += is_non_tg
+            vs["h1_cost"] += cost
+            vs["h1_ret"] += ret
+        else:
+            vs["h2_n"] += 1
+            vs["h2_non_tg"] += is_non_tg
+            vs["h2_cost"] += cost
+            vs["h2_ret"] += ret
+
+        # 1番人気オッズ帯ごとの成績集計
+        valid_odds = [o for o in odds_map.values() if o and o > 0]
+        if valid_odds:
+            fav1 = min(valid_odds)
+            b_key = "low" if fav1 < 7.0 else ("mid" if fav1 < 12.0 else "high")
+            fb = fav_band_stats[b_key]
+            fb["n"] += 1
+            fb["hit"] += is_hit
+            fb["non_tg"] += is_non_tg
+            fb["cost"] += cost
+            fb["ret"] += ret
+
+        # 直近7日間の決まり手トレンド集計
+        d_obj = _parse_date_ymd(date_str)
+        if recent_cutoff is not None and d_obj is not None and d_obj >= recent_cutoff:
+            r7_global["races"] += 1
+            r7_global["in_wins"] += in_win
+            r7_global["sashi2_wins"] += sashi2_win
+            r7_global["makuri_wins"] += makuri_win
+
+            rv = r7_venues.setdefault(place, {
+                "races": 0, "non_tg": 0, "cost": 0, "ret": 0,
+                "in_wins": 0, "sashi2_wins": 0, "makuri_wins": 0,
+            })
+            rv["races"] += 1
+            rv["non_tg"] += is_non_tg
+            rv["cost"] += cost
+            rv["ret"] += ret
+            rv["in_wins"] += in_win
+            rv["sashi2_wins"] += sashi2_win
+            rv["makuri_wins"] += makuri_win
+
+        if c1 and c1.get("class") == "A1":
+            p = pat_stats["in_a1"]
+            p["n"] += 1; p["hit"] += is_hit; p["non_tg"] += is_non_tg; p["cost"] += cost; p["ret"] += ret
+
+        c2_nat = boat_ai.parse_float(c2.get("nat_win"), 0.0) if c2 else 0.0
+        c2_mot = boat_ai.parse_float(c2.get("motor_2ren"), 33.0) if c2 else 33.0
+        if c2 and (c2.get("class") == "A1" or c2_nat >= 6.20 or c2_mot >= 40.0):
+            p = pat_stats["sashi2"]
+            p["n"] += 1; p["hit"] += is_hit; p["non_tg"] += is_non_tg; p["cost"] += cost; p["ret"] += ret
+
+        mots = [boat_ai.parse_float(b.get("motor_2ren"), 33.0) or 33.0 for b in boats]
+        if mots and (max(mots) - min(mots)) >= 14.0:
+            p = pat_stats["motor_gap"]
+            p["n"] += 1; p["hit"] += is_hit; p["non_tg"] += is_non_tg; p["cost"] += cost; p["ret"] += ret
+
+        top6_odds = [odds_map[c] for c in top6 if c in odds_map and odds_map[c] and odds_map[c] > 0]
+        if top6_odds and min(top6_odds) < 6.0 and (sum(top6_odds) / len(top6_odds)) < 8.5:
+            p = pat_stats["torigami"]
+            p["n"] += 1; p["hit"] += is_hit; p["non_tg"] += is_non_tg; p["cost"] += cost; p["ret"] += ret
+
+        f_cnt = sum(1 for b in boats if "F1" in str(b.get("F", "")) or "F2" in str(b.get("F", "")))
+        if f_cnt >= 3:
+            p = pat_stats["f_risk"]
+            p["n"] += 1; p["hit"] += is_hit; p["non_tg"] += is_non_tg; p["cost"] += cost; p["ret"] += ret
+
+    now_str = datetime.datetime.now(JST).strftime("%Y/%m/%d %H:%M")
+    profile["version"] = 2
+    profile["updated_at"] = now_str
+    profile["trained_races"] = tot_races
+
+    if tot_races == 0:
+        return profile
+
+    g_hit = tot_hits / tot_races * 100.0
+    g_non_tg = tot_non_tg / tot_races * 100.0
+    g_roi = (tot_ret / tot_cost * 100.0) if tot_cost > 0 else 0.0
+    profile["global_top6_hit_rate"] = round(g_hit, 1)
+    profile["global_non_torigami_rate"] = round(g_non_tg, 1)
+    profile["global_top6_roi"] = round(g_roi, 1)
+
+    # 1番人気オッズ帯学習の確定
+    for b_key, fb in fav_band_stats.items():
+        bn = fb["n"]
+        if bn <= 0:
+            continue
+        b_hr = fb["hit"] / bn * 100.0
+        b_ntg = fb["non_tg"] / bn * 100.0
+        b_roi = (fb["ret"] / fb["cost"] * 100.0) if fb["cost"] > 0 else 0.0
+        shrink = min(1.0, bn / 20.0)
+        raw_b = ((b_ntg - g_non_tg) * 0.25 + (b_roi - g_roi) * 0.10) * shrink
+        b_bonus = round(max(-6.0, min(7.0, raw_b)), 2)
+        profile["fav_odds_bands"][b_key].update({
+            "races": bn,
+            "hit_rate": round(b_hr, 1),
+            "non_torigami_rate": round(b_ntg, 1),
+            "roi": round(b_roi, 1),
+            "bonus": b_bonus,
+        })
+
+    # 会場別 ＋ 前半(1-6R)/後半(7-12R)得意ゾーンの確定
+    venues_out = {}
+    for place, vs in venue_stats.items():
+        n = vs["races"]
+        if n <= 0:
+            continue
+        hr = vs["hits"] / n * 100.0
+        ntg = vs["non_tg"] / n * 100.0
+        roi = (vs["ret"] / vs["cost"] * 100.0) if vs["cost"] > 0 else 0.0
+        in_r = vs["in_wins"] / n * 100.0
+        s2_r = vs["sashi2_wins"] / n * 100.0
+
+        shrink = min(1.0, n / 20.0)
+        raw_bonus = ((ntg - g_non_tg) * 0.35 + (roi - g_roi) * 0.12) * shrink
+        v_bonus = round(max(-8.0, min(10.0, raw_bonus)), 2)
+
+        def _half_metrics(hn: int, h_ntg: int, h_cost: int, h_ret: int):
+            if hn <= 0 or h_cost <= 0:
+                return 0.0, 0.0
+            h_roi = h_ret / h_cost * 100.0
+            h_ntg_r = h_ntg / hn * 100.0
+            h_shrink = min(1.0, hn / 12.0)
+            h_raw = ((h_ntg_r - ntg) * 0.20 + (h_roi - roi) * 0.08) * h_shrink
+            return round(h_roi, 1), round(max(-5.0, min(6.0, h_raw)), 2)
+
+        h1_roi, h1_bonus = _half_metrics(vs["h1_n"], vs["h1_non_tg"], vs["h1_cost"], vs["h1_ret"])
+        h2_roi, h2_bonus = _half_metrics(vs["h2_n"], vs["h2_non_tg"], vs["h2_cost"], vs["h2_ret"])
+
+        venues_out[place] = {
+            "races": n,
+            "top6_hit_rate": round(hr, 1),
+            "non_torigami_rate": round(ntg, 1),
+            "top6_roi": round(roi, 1),
+            "in_win_rate": round(in_r, 1),
+            "sashi2_rate": round(s2_r, 1),
+            "venue_bonus": v_bonus,
+            "first_half_races": vs["h1_n"],
+            "first_half_roi": h1_roi,
+            "first_half_bonus": h1_bonus,
+            "second_half_races": vs["h2_n"],
+            "second_half_roi": h2_roi,
+            "second_half_bonus": h2_bonus,
+        }
+    profile["venues"] = venues_out
+
+    # 直近7日間の決まり手トレンド確定
+    r7_n = r7_global["races"]
+    r7_venues_out = {}
+    if r7_n > 0:
+        for place, rv in r7_venues.items():
+            rn = rv["races"]
+            if rn <= 0:
+                continue
+            r_in = rv["in_wins"] / rn * 100.0
+            r_s2 = rv["sashi2_wins"] / rn * 100.0
+            r_mk = rv["makuri_wins"] / rn * 100.0
+            r_ntg = rv["non_tg"] / rn * 100.0
+            r_roi = (rv["ret"] / rv["cost"] * 100.0) if rv["cost"] > 0 else 0.0
+            r_shrink = min(1.0, rn / 10.0)
+            r_raw = ((r_ntg - g_non_tg) * 0.22 + (r_roi - g_roi) * 0.08) * r_shrink
+            r_bonus = round(max(-4.0, min(5.0, r_raw)), 2)
+
+            tag = ""
+            if rn >= 5:
+                if r_in >= 62.0:
+                    tag = "直近イン強"
+                elif r_s2 >= 22.0:
+                    tag = "直近2差し増"
+                elif r_mk >= 28.0:
+                    tag = "直近まくり増"
+
+            r7_venues_out[place] = {
+                "races": rn,
+                "in_rate": round(r_in, 1),
+                "sashi2_rate": round(r_s2, 1),
+                "makuri_rate": round(r_mk, 1),
+                "recent_roi": round(r_roi, 1),
+                "recent_bonus": r_bonus,
+                "trend_tag": tag,
+            }
+
+        profile["recent_7d"] = {
+            "races": r7_n,
+            "in_rate": round(r7_global["in_wins"] / r7_n * 100.0, 1),
+            "sashi2_rate": round(r7_global["sashi2_wins"] / r7_n * 100.0, 1),
+            "makuri_rate": round(r7_global["makuri_wins"] / r7_n * 100.0, 1),
+            "venues": r7_venues_out,
+        }
+
+    pb = profile["pattern_bonuses"]
+
+    def _adjust_bonus(key_stat: str, key_pb: str, base_val: float, lo: float, hi: float, invert: bool = False):
+        ps = pat_stats[key_stat]
+        if ps["n"] < 15 or ps["cost"] <= 0:
+            return
+        p_roi = ps["ret"] / ps["cost"] * 100.0
+        p_ntg = ps["non_tg"] / ps["n"] * 100.0
+        delta = (p_roi - g_roi) * 0.08 + (p_ntg - g_non_tg) * 0.15
+        if invert:
+            delta = -delta
+        pb[key_pb] = round(max(lo, min(hi, base_val + delta)), 2)
+
+    _adjust_bonus("in_a1", "in_a1_bonus", 8.0, 3.0, 14.0)
+    _adjust_bonus("sashi2", "sashi2_bonus", 7.5, 3.0, 14.0)
+    _adjust_bonus("motor_gap", "motor_gap_bonus", 6.0, 2.0, 11.0)
+    _adjust_bonus("torigami", "torigami_penalty", 18.0, 10.0, 28.0, invert=True)
+    _adjust_bonus("f_risk", "f_risk_penalty", 14.0, 8.0, 24.0, invert=True)
+
+    return profile
+
+
 def main():
     t0 = time.time()
     now_jst = datetime.datetime.now(JST)
@@ -372,8 +704,8 @@ def main():
         print(f"🧠 {WEIGHTS_FILE} を保存しました（累計 {new_weights.get('trained_races', 0)}R）")
 
     if history:
+        ranking_weights = new_weights if updated else weights
         try:
-            ranking_weights = new_weights if updated else weights
             ranking = build_venue_ranking(history, ranking_weights)
             save_venue_ranking(ranking, RANKING_FILE)
             latest_d = ranking.get("latest_date", "-")
@@ -382,6 +714,17 @@ def main():
             print(f"🏆 会場別ランキング保存完了 ({RANKING_FILE}) / 最新日({latest_d}) 1位: {top_txt}")
         except Exception as e:
             print(f"⚠️ 会場別ランキング生成エラー: {e}")
+
+        try:
+            sel_prof = build_selection_profile(history, ranking_weights)
+            boat_ai.save_selection_profile(sel_prof, boat_ai.SELECTION_PROFILE_FILE)
+            print(
+                f"🎯 厳選プロファイル更新完了 ({boat_ai.SELECTION_PROFILE_FILE}) / "
+                f"累計{sel_prof.get('trained_races', 0)}R · 非ガミり的中率{sel_prof.get('global_non_torigami_rate', 0.0):.1f}% · "
+                f"6点回収率{sel_prof.get('global_top6_roi', 0.0):.1f}%"
+            )
+        except Exception as e:
+            print(f"⚠️ 厳選プロファイル生成エラー: {e}")
 
     elapsed = round(time.time() - t0, 1)
     print(f"🏁 完了！（所要時間: {elapsed}秒）")

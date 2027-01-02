@@ -8,9 +8,18 @@ import time
 import urllib.parse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import importlib
 import streamlit as st
 import boat_ai
 import gemini_analyst
+
+# Streamlit Cloudのホットリロード時に古いboat_aiが残るのを防止
+if (
+    not hasattr(boat_ai, "load_selection_profile")
+    or not hasattr(boat_ai, "score_race_for_selection")
+    or not hasattr(boat_ai, "is_race_finished_by_deadline")
+):
+    boat_ai = importlib.reload(boat_ai)
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
 
@@ -843,18 +852,18 @@ def cached_fetch_trifecta_odds(date_str: str, jcd: str, race: int, bust: int = 0
 
 
 @st.cache_resource
-def get_shared_cache() -> dict:
+def _raw_shared_cache() -> dict:
     """スマホのスリープやタブ切替でも消えないサーバー側メモリキャッシュ"""
-    return {
-        "predict": {},       # race_key -> res_dict
-        "scan": {},          # f"{date_str}_{place}" -> sr_dict
-        "top10_all": {},     # date_str -> top10_dict
-        "top10_venue": {},   # f"{date_str}_{place}" -> venue_top5_dict
-        "backtest": {},      # f"{date_str}_{place}" -> bt_dict
-        "bt_race": {},       # f"{date_str}_{place}_{rno}" -> finished ev_res
-        "note_pack": {},     # f"{date_str}_{place}" -> np_res
-        "bust_counter": 0,   # 手動更新時のキャッシュ回避カウンタ
-    }
+    return {}
+
+
+def get_shared_cache() -> dict:
+    """バージョン更新時のホットリロードでもKeyErrorを起こさない安全なキャッシュ取得"""
+    cache = _raw_shared_cache()
+    for k in ("predict", "scan", "top10_all", "top10_venue", "backtest", "bt_race", "note_pack"):
+        cache.setdefault(k, {})
+    cache.setdefault("bust_counter", 0)
+    return cache
 
 
 def _prune_cache(d: dict, max_items: int):
@@ -885,6 +894,8 @@ def _register_scan_items_to_predict_cache(items: list):
             "top_prob": it["top_prob"], "ev_list": it["ev_list"],
             "distortion": it["distortion"], "danger": it["danger"],
             "odds_move": it["odds_move"], "odds_map": it["odds_map"],
+            "sel": it.get("sel") or prev.get("sel"),
+            "from_selection": prev.get("from_selection", False),
             "orig_exhibit": prev.get("orig_exhibit") or it.get("orig_exhibit", {}),
             "boaters": prev.get("boaters", []),
             "use_ai": prev.get("use_ai", False),
@@ -1369,6 +1380,7 @@ def run_top10_all_scan(
     weights: dict,
     sel_profile: dict,
     check_live_odds: bool = True,
+    include_finished: bool = False,
 ) -> dict:
     """全開催場を横断スキャンして『今日の厳選TOP10』を自動選別（リアルタイム％表示つき）"""
     t0 = time.time()
@@ -1379,6 +1391,7 @@ def run_top10_all_scan(
 
     # Step 1 (0% -> 55%): 全開催場の出走表を取得＆一次スコア計算
     prelim = []
+    finished_skipped = 0
     total_places = max(len(active_places), 1)
     dcache = boat_ai.load_daily_cache_file()
     has_today_cache = (dcache.get("date") == date_str)
@@ -1408,6 +1421,9 @@ def run_top10_all_scan(
             try:
                 _, rows = fut.result()
                 for rno, d in rows:
+                    if not include_finished and boat_ai.is_race_finished_by_deadline(date_str, d.get("deadline", "")):
+                        finished_skipped += 1
+                        continue
                     r_key = f"{date_str}_{p_name}_{rno}"
                     saved_orig = orig_store.get(r_key, {})
                     item = _build_selection_item(
@@ -1423,8 +1439,8 @@ def run_top10_all_scan(
     # Step 2 (55% -> 95%): 上位候補に直前情報＋最新オッズを反映してガミり最終判定
     final_items = []
     if check_live_odds and prelim:
-        # 上位16レースをライブ確認（赤信号やガミり地雷を落としてもTOP10が残るように余裕を持つ）
-        refine_targets = [it for it in prelim if it["sel"]["selection_score"] >= 48.0][:16]
+        # 上位24レースをライブ確認（赤信号やガミり地雷を落としてもTOP10が残るように余裕を持つ）
+        refine_targets = [it for it in prelim if it["sel"]["selection_score"] >= 48.0][:24]
         total_ref = max(len(refine_targets), 1)
         done_ref = 0
 
@@ -1477,6 +1493,7 @@ def run_top10_all_scan(
         "scanned_races": len(prelim),
         "scanned_places": len(active_places),
         "qualified_count": len(qualified),
+        "finished_skipped": finished_skipped,
         "items": top10,
         "live_odds_checked": check_live_odds,
         "elapsed": round(time.time() - t0, 1),
@@ -1490,6 +1507,7 @@ def run_venue_top5_scan(
     weights: dict,
     sel_profile: dict,
     force_refresh: bool = False,
+    include_finished: bool = False,
 ) -> dict:
     """1会場の全12Rを精査し、厳選基準を満たすレースだけ最大5R抽出（無理な数合わせなし・％表示つき）"""
     t0 = time.time()
@@ -1520,9 +1538,17 @@ def run_venue_top5_scan(
             except Exception:
                 pass
 
+    target_rnos = []
+    finished_skipped = 0
+    for rno in sorted(base_map.keys()):
+        if not include_finished and boat_ai.is_race_finished_by_deadline(date_str, base_map[rno].get("deadline", "")):
+            finished_skipped += 1
+            continue
+        target_rnos.append(rno)
+
     all_items = []
     done_r = 0
-    total_r = max(len(base_map), 1)
+    total_r = max(len(target_rnos), 1)
 
     def _eval_one(rno, d_base):
         d_live = copy.deepcopy(d_base)
@@ -1543,16 +1569,17 @@ def run_venue_top5_scan(
         saved_orig = orig_store.get(r_key, {})
         return _build_selection_item(date_str, place, rno, d_live, o_live, weights, sel_profile, saved_orig)
 
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        futs = {ex.submit(_eval_one, rno, base_map[rno]): rno for rno in sorted(base_map.keys())}
-        for fut in as_completed(futs):
-            done_r += 1
-            pct = int(30 + 65 * (done_r / total_r))
-            pt.update(pct, f"{place} 厳選判定中… ({done_r}/{total_r}R)")
-            try:
-                all_items.append(fut.result())
-            except Exception:
-                pass
+    if target_rnos:
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            futs = {ex.submit(_eval_one, rno, base_map[rno]): rno for rno in target_rnos}
+            for fut in as_completed(futs):
+                done_r += 1
+                pct = int(30 + 65 * (done_r / total_r))
+                pt.update(pct, f"{place} 厳選判定中… ({done_r}/{total_r}R)")
+                try:
+                    all_items.append(fut.result())
+                except Exception:
+                    pass
 
     qualified = [it for it in all_items if it["sel"]["is_qualified"]]
     qualified.sort(key=lambda x: x["sel"]["selection_score"], reverse=True)
@@ -1570,6 +1597,7 @@ def run_venue_top5_scan(
         "place": place,
         "total_scanned": len(all_items),
         "qualified_total": len(qualified),
+        "finished_skipped": finished_skipped,
         "items": picked,
         "skipped": skipped,
         "elapsed": round(time.time() - t0, 1),
@@ -1873,7 +1901,7 @@ def render_venue_ranking_panel(ai_weights: dict):
     has_rank_data = bool(ranking and ranking.get("dates"))
     with st.expander("🏆 全場ランキング（的中数・的中率をひと目比較）", expanded=has_rank_data):
         if not ranking or not ranking.get("dates"):
-            st.caption("毎晩22:45の自動学習が終わると、ここに全場の的中数＆的中率ランキングが自動表示されます。")
+            st.caption("毎晩23:15の自動学習が終わると、ここに全場の的中数＆的中率ランキングが自動表示されます。")
             return
 
         dates = ranking["dates"]
@@ -2149,15 +2177,16 @@ if active_mode == "predict":
             f_danger = feat.get("danger") or {}
             f_title = f"{feat['place']} {feat['race']}R"
             f_sub_parts = []
-            if f_data.get("race_title"):
-                f_sub_parts.append(str(f_data["race_title"])[:16])
+            f_rt = f_data.get("title") or f_data.get("race_title")
+            if f_rt:
+                f_sub_parts.append(str(f_rt)[:16])
             if f_data.get("deadline"):
                 f_sub_parts.append(f"{f_data['deadline']}締切")
             f_sub = " | ".join(f_sub_parts) if f_sub_parts else f"{date_str[4:6]}/{date_str[6:]} 開催"
-            f_top_p = feat.get("top_prob", 0.0)
+            f_top1_p = f_ranked[0]["win_prob"] if f_ranked else 0.0
             if f_danger.get("level") == "RED":
                 f_pill, f_pcls = "CAUTION · 見送り寄り", "lux-conf-pill lux-conf-pill-red"
-            elif f_ev and f_top_p >= 0.55:
+            elif f_ev and f_top1_p >= 0.55:
                 f_pill, f_pcls = "AI CONFIDENCE: S", "lux-conf-pill"
             elif f_ev:
                 f_pill, f_pcls = "AI CONFIDENCE: A", "lux-conf-pill"
@@ -2172,7 +2201,7 @@ if active_mode == "predict":
                     sname = (rb["name"].split()[0] if rb["name"].split() else rb["name"])[:5]
                     f_grid.append(
                         f'<div class="lux-6cell">'
-                        f'<span class="b-num b{b_no}" style="width:20px;height:20px;font-size:11px;border-radius:5px;">{b_no}</span>'
+                        f'{boat_badge(b_no, True)}'
                         f'<span class="lux-6name">{sname}</span>'
                         f'</div>'
                     )
@@ -2180,45 +2209,41 @@ if active_mode == "predict":
             f_roles = ["本命", "対抗", "穴推奨", "押さえ"]
             if f_ev:
                 for idx_e, item in enumerate(f_ev[:4]):
-                    b1, b2, b3 = item["combo"].split("-")
+                    if isinstance(item, dict):
+                        b1, b2, b3 = [int(x) for x in str(item["combo"]).split("-")]
+                        o_val = float(item.get("odds", 0.0))
+                    else:
+                        c_tup, _p, o_val, _ev = item
+                        b1, b2, b3 = c_tup
+                    odd_txt = f"{o_val:.1f}倍" if o_val and o_val > 0 else "オッズ集計前"
                     f_focus.append(
                         f'<div class="lux-focus-row">'
-                        f'<span style="display:inline-flex;align-items:center;gap:4px;">'
-                        f'<span class="b-num b{b1}" style="width:20px;height:20px;font-size:11px;">{b1}</span>'
-                        f'<span style="color:#8A7F6D;font-weight:900;">-</span>'
-                        f'<span class="b-num b{b2}" style="width:20px;height:20px;font-size:11px;">{b2}</span>'
-                        f'<span style="color:#8A7F6D;font-weight:900;">-</span>'
-                        f'<span class="b-num b{b3}" style="width:20px;height:20px;font-size:11px;">{b3}</span>'
-                        f'</span>'
-                        f'<span><span class="lux-focus-odd">{item["odds"]:.1f}倍</span>'
+                        f'{combo_html(b1, b2, b3)}'
+                        f'<span><span class="lux-focus-odd">{odd_txt}</span>'
                         f'<span class="lux-focus-role">（{f_roles[min(idx_e, 3)]}）</span></span>'
                         f'</div>'
                     )
             else:
-                f_top3 = [r["boat"] for r in f_ranked[:4]]
-                if len(f_top3) >= 4:
-                    for idx_c, c_str in enumerate([
-                        f"{f_top3[0]}-{f_top3[1]}-{f_top3[2]}",
-                        f"{f_top3[0]}-{f_top3[1]}-{f_top3[3]}",
-                        f"{f_top3[0]}-{f_top3[2]}-{f_top3[1]}",
-                        f"{f_top3[1]}-{f_top3[0]}-{f_top3[2]}",
-                    ]):
-                        b1, b2, b3 = c_str.split("-")
-                        odd_v = f_odds.get(c_str, 0.0)
-                        odd_txt = f"{odd_v:.1f}倍" if odd_v > 0 else "オッズ集計前"
-                        f_focus.append(
-                            f'<div class="lux-focus-row">'
-                            f'<span style="display:inline-flex;align-items:center;gap:4px;">'
-                            f'<span class="b-num b{b1}" style="width:20px;height:20px;font-size:11px;">{b1}</span>'
-                            f'<span style="color:#8A7F6D;font-weight:900;">-</span>'
-                            f'<span class="b-num b{b2}" style="width:20px;height:20px;font-size:11px;">{b2}</span>'
-                            f'<span style="color:#8A7F6D;font-weight:900;">-</span>'
-                            f'<span class="b-num b{b3}" style="width:20px;height:20px;font-size:11px;">{b3}</span>'
-                            f'</span>'
-                            f'<span><span class="lux-focus-odd">{odd_txt}</span>'
-                            f'<span class="lux-focus-role">（{f_roles[idx_c]}）</span></span>'
-                            f'</div>'
-                        )
+                f_top_prob = feat.get("top_prob") or []
+                f_combos = [c for c, _p in f_top_prob[:4]]
+                if not f_combos and len(f_ranked) >= 4:
+                    f_top3 = [r["boat"] for r in f_ranked[:4]]
+                    f_combos = [
+                        (f_top3[0], f_top3[1], f_top3[2]),
+                        (f_top3[0], f_top3[1], f_top3[3]),
+                        (f_top3[0], f_top3[2], f_top3[1]),
+                        (f_top3[1], f_top3[0], f_top3[2]),
+                    ]
+                for idx_c, (b1, b2, b3) in enumerate(f_combos[:4]):
+                    odd_v = f_odds.get((b1, b2, b3), 0.0)
+                    odd_txt = f"{odd_v:.1f}倍" if odd_v and odd_v > 0 else "オッズ集計前"
+                    f_focus.append(
+                        f'<div class="lux-focus-row">'
+                        f'{combo_html(b1, b2, b3)}'
+                        f'<span><span class="lux-focus-odd">{odd_txt}</span>'
+                        f'<span class="lux-focus-role">（{f_roles[min(idx_c, 3)]}）</span></span>'
+                        f'</div>'
+                    )
             f_focus_html = (
                 f'<div class="lux-focus-box">'
                 f'<div class="lux-focus-head"><span class="lux-focus-title">AI推奨 3連単 フォーカス</span><span class="lux-focus-tag">3連単</span></div>'
@@ -2247,7 +2272,9 @@ if active_mode == "predict":
                 jcd_f = boat_ai.PLACES[place]
                 pt_f = ProgressTracker(f"{place} の本日レースから期待値TOPを検索中...")
                 best_feat = None
-                best_score = -1.0
+                best_score = -999.0
+                fallback_feat = None
+                fallback_score = -999.0
                 bust_f = get_shared_cache()["bust_counter"]
                 sel_prof_f = load_selection_profile_cached(f"{ai_weights.get('trained_races', 0)}")
                 for r_try in range(1, 13):
@@ -2255,6 +2282,7 @@ if active_mode == "predict":
                     try:
                         d_try = copy.deepcopy(cached_parse_racelist(date_str, jcd_f, r_try))
                         d_try["place"] = place
+                        is_fin = boat_ai.is_race_finished_by_deadline(date_str, d_try.get("deadline", ""))
                         try:
                             b_try = cached_parse_beforeinfo(date_str, jcd_f, r_try, bust=bust_f)
                             d_try["weather"] = b_try["weather"]
@@ -2275,27 +2303,35 @@ if active_mode == "predict":
                         dg_try = evaluate_danger_sensor(d_try, rk_try, ev_try, o_try)
                         sel_try = boat_ai.score_race_for_selection(d_try, rk_try, tri_try, o_try, dg_try, sel_prof_f)
                         sc_val = sel_try["selection_score"] + (15.0 if sel_try["is_qualified"] else -30.0)
+                        cand_feat = {
+                            "date_str": date_str, "place": place, "race": r_try,
+                            "data": d_try, "ranked": rk_try, "notes": nt_try,
+                            "top_prob": top_p_try,
+                            "ev_list": ev_try, "odds_map": o_try,
+                            "distortion": dist_try,
+                            "danger": dg_try,
+                            "sel": sel_try,
+                            "odds_move": {"has_prev": False, "drops": [], "rises": [], "diff_map": {}},
+                            "orig_exhibit": {}, "boaters": [], "use_ai": False, "ai_report": "",
+                            "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
+                        }
+                        if is_fin:
+                            if sc_val > fallback_score:
+                                fallback_score = sc_val
+                                fallback_feat = cand_feat
+                            continue
                         if sc_val > best_score:
                             best_score = sc_val
-                            best_feat = {
-                                "date_str": date_str, "place": place, "race": r_try,
-                                "data": d_try, "ranked": rk_try, "notes": nt_try,
-                                "top_prob": top_p_try,
-                                "ev_list": ev_try, "odds_map": o_try,
-                                "distortion": dist_try,
-                                "danger": dg_try,
-                                "odds_move": {"has_prev": False, "drops": [], "rises": [], "diff_map": {}},
-                                "orig_exhibit": {}, "boaters": [], "use_ai": False, "ai_report": "",
-                                "updated_hm": datetime.datetime.now(JST).strftime("%H:%M"),
-                            }
+                            best_feat = cand_feat
                         if sel_try["is_qualified"] and sel_try["selection_score"] >= 78.0:
                             break
                     except Exception:
                         continue
-                if best_feat:
-                    pt_f.done(f"{place} {best_feat['race']}R をピックアップしました！")
-                    get_shared_cache()["featured_race"] = best_feat
-                    _save_predict_cache(f"{date_str}_{place}_{best_feat['race']}", best_feat)
+                picked_feat = best_feat or fallback_feat
+                if picked_feat:
+                    pt_f.done(f"{place} {picked_feat['race']}R をピックアップしました！")
+                    get_shared_cache()["featured_race"] = picked_feat
+                    _save_predict_cache(f"{date_str}_{place}_{picked_feat['race']}", picked_feat)
                     st.rerun()
                 else:
                     pt_f.clear()
@@ -2325,6 +2361,8 @@ if active_mode == "predict":
 
         profile = boat_ai.PLACE_PROFILES.get(res["place"], {})
         chips = []
+        if data.get("deadline"):
+            chips.append(f'<span class="info-chip">🕒 締切 {data["deadline"]}</span>')
         if profile.get("water"):
             chips.append(f'<span class="info-chip info-chip-boost">{profile["water"]}</span>')
         if data.get("beforeinfo_updated"):
@@ -2741,6 +2779,10 @@ if active_mode == "predict":
                 )
 
         with tab_bet:
+            sel_info = res.get("sel") or {}
+            sel_rec_combos = sel_info.get("recommended_combos") or []
+            sel_pick_mode = sel_info.get("pick_mode") or "厳選推奨"
+            prob_by_combo = {c: p for c, p in top_prob}
             if odds_map:
                 st.markdown(
                     '<div class="sec-label"><span>💴 自動・資金配分（トリガミ防止）</span><span class="sec-sub">予算を選ぶだけ</span></div>',
@@ -2752,12 +2794,25 @@ if active_mode == "predict":
                 )
                 st.session_state["budget_yen"] = budget_choice
 
+                target_options = []
+                sel_opt_lbl = None
+                if sel_rec_combos:
+                    sel_opt_lbl = f"🏆 厳選TOP10推奨（{len(sel_rec_combos)}点・{sel_pick_mode}）"
+                    target_options.append(sel_opt_lbl)
+                target_options.extend(["💎 お宝厳選（最大4点）", "🎯 的中重視（上位6点）"])
+                if sel_opt_lbl and res.get("from_selection"):
+                    default_idx = 0
+                elif ev_list:
+                    default_idx = target_options.index("💎 お宝厳選（最大4点）")
+                else:
+                    default_idx = target_options.index("🎯 的中重視（上位6点）")
+
                 ac1, ac2 = st.columns(2)
                 with ac1:
-                    default_target = "💎 お宝厳選（最大4点）" if ev_list else "🎯 的中重視（上位6点）"
                     alloc_target = st.selectbox(
-                        "配分する買い目", ["💎 お宝厳選（最大4点）", "🎯 的中重視（上位6点）"],
-                        index=0 if default_target.startswith("💎") else 1, key="alloc_target_sel",
+                        "配分する買い目", target_options,
+                        index=default_idx,
+                        key=f"alloc_target_sel_{race_key}_{1 if res.get('from_selection') else 0}",
                     )
                 with ac2:
                     alloc_mode_label = st.selectbox(
@@ -2765,7 +2820,18 @@ if active_mode == "predict":
                     )
                 alloc_mode = "even_return" if "トリガミ" in alloc_mode_label else "even_stake"
 
-                if alloc_target.startswith("💎"):
+                if alloc_target.startswith("🏆"):
+                    target_items = []
+                    for c in sel_rec_combos:
+                        det = detail_map.get(c, {})
+                        odd = odds_map.get(c)
+                        prob = det.get("prob", prob_by_combo.get(c, 0.0))
+                        target_items.append({
+                            "comb": c, "prob": prob, "odd": odd,
+                            "ev": (prob * odd) if odd else 0.0,
+                            "detail": det,
+                        })
+                elif alloc_target.startswith("💎"):
                     target_items = [
                         {"comb": c, "prob": p, "odd": o, "ev": e, "detail": detail_map.get(c, {})}
                         for c, p, o, e in ev_list[:4]
@@ -2876,18 +2942,33 @@ if active_mode == "predict":
                             unsafe_allow_html=True,
                         )
             else:
-                st.markdown(
-                    '<div class="empty-box">オッズ未発売のため、自動・資金配分はオッズ公開後に使えます。<br>下にAI確率上位6点を表示しています。</div>',
-                    unsafe_allow_html=True,
-                )
-                for (b1, b2, b3), prob in top_prob:
+                if sel_rec_combos:
                     st.markdown(
-                        f'<div class="bet-card"><div class="bet-row-main">'
-                        f'{combo_html(b1, b2, b3)}'
-                        f'<div class="bet-prob">AI確率 <b>{prob*100:.2f}%</b></div>'
-                        f'</div></div>',
+                        f'<div class="empty-box">オッズ未発売のため、自動・資金配分はオッズ公開後に使えます。<br>下に <b>🏆 厳選TOP10推奨（{len(sel_rec_combos)}点・{sel_pick_mode}）</b> を表示しています。</div>',
                         unsafe_allow_html=True,
                     )
+                    for (b1, b2, b3) in sel_rec_combos:
+                        prob = detail_map.get((b1, b2, b3), {}).get("prob", prob_by_combo.get((b1, b2, b3), 0.0))
+                        st.markdown(
+                            f'<div class="bet-card"><div class="bet-row-main">'
+                            f'{combo_html(b1, b2, b3)}'
+                            f'<div class="bet-prob">AI確率 <b>{prob*100:.2f}%</b></div>'
+                            f'</div></div>',
+                            unsafe_allow_html=True,
+                        )
+                else:
+                    st.markdown(
+                        '<div class="empty-box">オッズ未発売のため、自動・資金配分はオッズ公開後に使えます。<br>下にAI確率上位6点を表示しています。</div>',
+                        unsafe_allow_html=True,
+                    )
+                    for (b1, b2, b3), prob in top_prob:
+                        st.markdown(
+                            f'<div class="bet-card"><div class="bet-row-main">'
+                            f'{combo_html(b1, b2, b3)}'
+                            f'<div class="bet-prob">AI確率 <b>{prob*100:.2f}%</b></div>'
+                            f'</div></div>',
+                            unsafe_allow_html=True,
+                        )
 
         with tab_ai:
             ai_sub = "オリジナル展示反映版" if orig_data else "水質・体重・壁の厚さ反映"
@@ -2971,7 +3052,7 @@ elif active_mode == "top10":
         f'<div class="chip-row" style="margin-top:0;">'
         f'<span class="info-chip info-chip-ok">🧠 学習済 {sel_trained}R</span>'
         f'<span class="info-chip info-chip-boost">ガミり回避6点基準</span>'
-        f'<span class="info-chip">毎日22:45 最強更新</span>'
+        f'<span class="info-chip">毎日23:15 最強更新</span>'
         f'</div>'
         f'<div style="font-size:11.5px;color:#5C564D;font-weight:700;margin-top:8px;line-height:1.55;">'
         + (
@@ -3001,6 +3082,8 @@ elif active_mode == "top10":
             "top_prob": item_obj["top_prob"], "ev_list": item_obj["ev_list"],
             "distortion": item_obj["distortion"], "danger": item_obj["danger"],
             "odds_move": item_obj["odds_move"], "odds_map": item_obj["odds_map"],
+            "sel": item_obj.get("sel"),
+            "from_selection": True,
             "orig_exhibit": prev.get("orig_exhibit") or item_obj.get("orig_exhibit", {}),
             "boaters": prev.get("boaters", []),
             "use_ai": prev.get("use_ai", False),
@@ -3019,6 +3102,12 @@ elif active_mode == "top10":
         tier_cls = "conf-s" if tier == "S" else ("conf-a" if tier == "A" else "conf-b")
         card_cls = "scan-card scan-card-hot" if tier in ("S", "A") else "scan-card"
 
+        top1 = it["ranked"][0] if it["ranked"] else None
+        honmei_s = f"◎ {top1['boat']}号艇 {top1['name']}（{top1['win_prob']*100:.0f}%）" if top1 else ""
+
+        dl = (it.get("data") or {}).get("deadline", "")
+        dl_badge = f'<span class="info-chip">🕒 締切 {dl}</span>' if dl else ""
+
         tg_st = sel["torigami_status"]
         pick_mode = sel.get("pick_mode") or ("4点鉄板枠" if tg_st == "OK_4PT" else "6点バランス枠")
         is_4pt = (tg_st == "OK_4PT" or pick_mode == "4点鉄板枠")
@@ -3034,6 +3123,11 @@ elif active_mode == "top10":
             tg_badge = '<span class="info-chip info-chip-warn">安目1〜2点注意</span>'
         else:
             tg_badge = '<span class="info-chip">オッズ発売前</span>'
+        pre_gami_badge = (
+            '<span class="info-chip info-chip-warn">⚠️ 堅め・直前ガミ注意</span>'
+            if (tg_st == "PRE_ODDS" and top1 and top1.get("win_prob", 0.0) >= 0.55)
+            else ""
+        )
         stab_badge = '<span class="info-chip info-chip-warn">⚠️ 安定板</span>' if sel.get("is_stabilizer") else ""
 
         reason_chips = "".join(
@@ -3047,8 +3141,6 @@ elif active_mode == "top10":
             f"{pt_cnt}点最低 {sel['est_min_odds']:.1f}倍 · 平均 {sel['est_avg_odds']:.1f}倍"
             if sel.get("est_min_odds") is not None else "オッズ公開後に自動判定"
         )
-        top1 = it["ranked"][0] if it["ranked"] else None
-        honmei_s = f"◎ {top1['boat']}号艇 {top1['name']}（{top1['win_prob']*100:.0f}%）" if top1 else ""
 
         st.markdown(
             f'<div class="{card_cls}">'
@@ -3059,7 +3151,7 @@ elif active_mode == "top10":
             f'</div>'
             f'<span style="font-size:11.5px;font-weight:800;color:#5C564D;">{danger["icon"]}</span>'
             f'</div>'
-            f'<div class="chip-row" style="margin:4px 0 7px 0;">{mode_badge}{tg_badge}{stab_badge}{reason_chips}</div>'
+            f'<div class="chip-row" style="margin:4px 0 7px 0;">{dl_badge}{mode_badge}{tg_badge}{pre_gami_badge}{stab_badge}{reason_chips}</div>'
             f'<div class="scan-meta">'
             f'{honmei_s} ／ {pt_cnt}点カバー率 <b>{sel["top6_prob"]:.1f}%</b><br>'
             f'推奨{pt_cnt}点：<b>{form_txt}</b><br>'
@@ -3072,6 +3164,11 @@ elif active_mode == "top10":
             key=f"{key_prefix}_{it['place']}_{it['race']}_{idx_rank}",
             on_click=_jump_from_selection, args=(it,), use_container_width=True,
         )
+
+    inc_fin_t10 = st.toggle(
+        "終了済みレースも含める（振り返り用）",
+        value=False, key="tog_top10_include_finished",
+    )
 
     tab_t10, tab_v5 = st.tabs(["🏆 今日の厳選TOP10（全場）", "🏟 会場別・厳選（最大5R）"])
 
@@ -3087,7 +3184,8 @@ elif active_mode == "top10":
             value=True, key="tog_top10_live_odds",
         )
         t10_store = get_shared_cache()["top10_all"]
-        cached_t10 = t10_store.get(top10_date_str)
+        t10_cache_key = f"{top10_date_str}_{'all' if inc_fin_t10 else 'open'}"
+        cached_t10 = t10_store.get(t10_cache_key)
         t10_btn_lbl = (
             f"🔄 今日の厳選TOP10を最新データで再選別する（全{len(live_places_t10)}場）"
             if cached_t10 else
@@ -3107,8 +3205,9 @@ elif active_mode == "top10":
             res_t10 = run_top10_all_scan(
                 top10_date_str, live_places_t10, ai_weights, sel_profile,
                 check_live_odds=check_live_t10,
+                include_finished=inc_fin_t10,
             )
-            t10_store[top10_date_str] = res_t10
+            t10_store[t10_cache_key] = res_t10
             cached_t10 = res_t10
 
         if not cached_t10:
@@ -3123,6 +3222,8 @@ elif active_mode == "top10":
             )
         else:
             t10_items = cached_t10.get("items", [])
+            fin_sk = cached_t10.get("finished_skipped", 0)
+            fin_chip = f'<span class="info-chip">終了済 {fin_sk}R 除外</span>' if fin_sk > 0 else ""
             st.markdown(
                 f'<div class="race-hero">'
                 f'<div class="race-hero-top">'
@@ -3132,6 +3233,7 @@ elif active_mode == "top10":
                 f'<div class="chip-row">'
                 f'<span class="info-chip info-chip-ok">全{cached_t10.get("scanned_places", 0)}場・{cached_t10.get("scanned_races", 0)}Rから厳選</span>'
                 f'<span class="info-chip info-chip-boost">基準クリア計 {cached_t10.get("qualified_count", 0)}R</span>'
+                f'{fin_chip}'
                 f'</div></div>',
                 unsafe_allow_html=True,
             )
@@ -3146,14 +3248,17 @@ elif active_mode == "top10":
 
     with tab_v5:
         v5_place = render_place_selector(top10_date, "top10_selected_place", "top10", "厳選を出す会場をえらぶ")
-        v5_key = f"{top10_date_str}_{v5_place}"
+        v5_suffix = "all" if inc_fin_t10 else "open"
+        v5_key = f"{top10_date_str}_{v5_place}_{v5_suffix}"
         v5_store = get_shared_cache()["top10_venue"]
         cached_v5 = v5_store.get(v5_key)
 
-        v5_done_places = [
-            k.split("_", 1)[1] for k in v5_store.keys()
-            if k.startswith(f"{top10_date_str}_")
-        ]
+        v5_done_places = []
+        for k in v5_store.keys():
+            if k.startswith(f"{top10_date_str}_") and k.endswith(f"_{v5_suffix}"):
+                p_lbl = k[len(top10_date_str) + 1 : -(len(v5_suffix) + 1)]
+                if p_lbl and p_lbl not in v5_done_places:
+                    v5_done_places.append(p_lbl)
         if v5_done_places:
             st.caption("⚡ 選別済（タップで0秒表示）：" + "・".join(v5_done_places))
 
@@ -3172,6 +3277,7 @@ elif active_mode == "top10":
             res_v5 = run_venue_top5_scan(
                 top10_date_str, v5_place, ai_weights, sel_profile,
                 force_refresh=bool(cached_v5),
+                include_finished=inc_fin_t10,
             )
             v5_store[v5_key] = res_v5
             _prune_cache(v5_store, 36)
@@ -3190,6 +3296,8 @@ elif active_mode == "top10":
         else:
             v5_items = cached_v5.get("items", [])
             v5_skipped = cached_v5.get("skipped", [])
+            fin_sk_v5 = cached_v5.get("finished_skipped", 0)
+            fin_chip_v5 = f'<span class="info-chip">終了済 {fin_sk_v5}R 除外</span>' if fin_sk_v5 > 0 else ""
             st.markdown(
                 f'<div class="race-hero">'
                 f'<div class="race-hero-top">'
@@ -3199,6 +3307,7 @@ elif active_mode == "top10":
                 f'<div class="chip-row">'
                 f'<span class="info-chip info-chip-ok">全{cached_v5.get("total_scanned", 0)}R精査 → 厳選{len(v5_items)}R</span>'
                 f'<span class="info-chip">見送り除外 {len(v5_skipped)}R</span>'
+                f'{fin_chip_v5}'
                 f'</div></div>',
                 unsafe_allow_html=True,
             )
@@ -3682,7 +3791,7 @@ elif active_mode == "backtest":
             '<div class="guide-card">'
             '<div class="guide-title">📊 答え合わせ＆自律学習</div>'
             '<div class="guide-step"><b>1.</b> 終わったレースをまとめて集計して回収率をチェック</div>'
-            '<div class="guide-step"><b>2.</b> 毎晩22:45に自動ロボットが全場・全Rを裏で学習してくれます</div>'
+            '<div class="guide-step"><b>2.</b> 毎晩23:15に自動ロボットが全場・全Rを裏で学習してくれます</div>'
             '<div class="guide-step"><b>3.</b> 結果からワンタップでX用の結果・反省ポストも作れます！</div>'
             '</div>',
             unsafe_allow_html=True,
@@ -3854,7 +3963,7 @@ else:
         f'<div class="race-hero-sub">毎晩の自動ロボット＆答え合わせ学習で進化した、今のAIの配点バランスです。</div>'
         f'<div class="chip-row">'
         f'<span class="info-chip info-chip-ok">累計学習レース：{ai_weights.get("trained_races", 0)}R</span>'
-        f'<span class="info-chip">自動ロボット 毎日22:45稼働（全場）</span>'
+        f'<span class="info-chip">自動ロボット 毎日23:15稼働（全場）</span>'
         f'</div></div>',
         unsafe_allow_html=True,
     )

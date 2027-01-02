@@ -436,6 +436,17 @@ def parse_racelist(
     title_tag = soup.select_one("h2.heading2_titleName")
     race_title = title_tag.get_text(strip=True) if title_tag else "タイトル取得なし"
 
+    deadline = ""
+    for tr in soup.select("tr"):
+        if "締切予定時刻" in tr.get_text("", strip=True):
+            times = []
+            for td in tr.find_all("td"):
+                for hh, mm in re.findall(r"\b(\d{1,2}):(\d{2})\b", td.get_text(strip=True)):
+                    times.append(f"{int(hh):02d}:{int(mm):02d}")
+            if len(times) >= race:
+                deadline = times[race - 1]
+            break
+
     tbodies = soup.select("tbody.is-fs12")
     if len(tbodies) < 6:
         raise ValueError("出走表データが見つかりません（開催なし、または日付・場・R番号を確認してください）")
@@ -501,8 +512,25 @@ def parse_racelist(
 
     return {
         "date": date, "jcd": jcd, "race": race, "title": race_title,
-        "weather": {}, "boats": boats,
+        "deadline": deadline, "weather": {}, "boats": boats,
     }
+
+
+def is_race_finished_by_deadline(
+    date_str: str, deadline_str: str, now_jst: datetime.datetime = None
+) -> bool:
+    """当日レースの締切予定時刻（HH:MM）を過ぎているか判定（過去日・未来日・未取得はFalse）"""
+    if not date_str or not deadline_str:
+        return False
+    jst = datetime.timezone(datetime.timedelta(hours=9))
+    now = now_jst or datetime.datetime.now(jst)
+    if str(date_str) != now.strftime("%Y%m%d"):
+        return False
+    m = re.search(r"(\d{1,2}):(\d{2})", str(deadline_str))
+    if not m:
+        return False
+    h, mm = int(m.group(1)), int(m.group(2))
+    return (now.hour, now.minute) >= (h, mm)
 
 
 def classify_wind_direction(wind_code: int) -> str:
